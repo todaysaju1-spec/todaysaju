@@ -89,7 +89,7 @@ export default function InstallPrompt() {
 
   return (
     <>
-      <div className="fixed bottom-4 left-4 right-4 z-50 animate-in slide-in-from-bottom-4 fade-in duration-300 md:left-auto md:right-6 md:max-w-md">
+      <div className="hk-install fixed bottom-4 left-4 right-4 z-50 animate-in slide-in-from-bottom-4 fade-in duration-300 md:left-auto md:right-6 md:max-w-md">
         <div className="relative flex items-center gap-3 rounded-2xl border border-yellow-500/50 bg-purple-950/90 backdrop-blur-md px-4 py-3.5 shadow-[0_8px_32px_rgba(0,0,0,0.45)]">
           <div className="flex-1 min-w-0">
             <p className="text-sm font-bold text-white leading-snug">

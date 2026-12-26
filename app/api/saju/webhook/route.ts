@@ -1,6 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseAdmin } from "@/lib/supabase-admin";
+import { hasNewYearReport, NEW_YEAR, NEW_YEAR_TITLE } from "@/lib/new-year-reading";
+import { withReadingGuidance } from "@/lib/reading-guidance";
+import { ANNUAL_COOKIE, ART_COOKIE, ART_PATH, ART_TTL_SECONDS, artworkPass, includesArtwork, issueReceipt } from "@/lib/artwork-access";
+import { artKey } from "@/lib/art-library";
+import { ticketCost } from "@/lib/ticket-packages";
 
 const FREE_SAJU_TITLE = "오늘의 무료 사주";
 const FREE_SAJU_TYPE = "free";
@@ -72,10 +77,11 @@ export async function POST(request: NextRequest) {
       action === "premium_saju" ||
       action === "follow_up" ||
       (action === "analyze_saju" && body.useTicket === true);
-    const ticketField: "standard_ticket" | "premium_ticket" | null =
-      action === "premium_saju" ? "premium_ticket" : useTicket ? "standard_ticket" : null;
+    const newYear = action === "menu_click" && body.category === NEW_YEAR_TITLE;
+    let ticketField: "standard_ticket" | "premium_ticket" | null = null;
+    let ticketAmount = 0;
 
-    if (action === "analyze_saju" && !body.useTicket) {
+    if (action === "analyze_saju" && !useTicket) {
       const { start, end } = getKSTDayBounds();
       const { data: historyToday, error: historyError } = await admin
         .from("saju_history")
@@ -86,6 +92,7 @@ export async function POST(request: NextRequest) {
 
       if (historyError) {
         console.error("무료 사주 중복 체크 에러:", historyError);
+        return NextResponse.json({ error: "무료 이용 내역을 확인할 수 없습니다." }, { status: 503 });
       } else {
         const alreadyUsed = (historyToday ?? []).some(
           (row) => row.title === FREE_SAJU_TITLE || row.type === FREE_SAJU_TYPE
@@ -96,8 +103,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    let currentTicketCount = 0;
-    if (ticketField) {
+    if (useTicket) {
+      // n8n을 호출하기 전에 먼저 잔액을 한 번 읽어, 명백히 부족한 경우 불필요한 n8n 호출(과금)을 막는다.
+      // 이 조회 자체는 원자적이지 않지만, 실제 차감(아래, n8n 성공 이후)이 원자적이므로
+      // 여기서 통과했다고 해서 차감이 보장되는 건 아니다 — 최종 방어선은 아래쪽 RPC 호출이다.
       const { data: profile, error: profileError } = await admin
         .from("user_profiles")
         .select("standard_ticket, premium_ticket")
@@ -108,8 +117,13 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "프로필 조회 중 오류가 발생했습니다." }, { status: 500 });
       }
 
-      currentTicketCount = profile[ticketField] || 0;
-      if (currentTicketCount < 1) {
+      const cost = ticketCost(action === "premium_saju", newYear, profile.premium_ticket);
+      ticketField = cost.legacy ? "premium_ticket" : "standard_ticket";
+      ticketAmount = cost.amount;
+      if ((newYear || action === "premium_saju") && body.confirmedCost !== ticketAmount) {
+        return NextResponse.json({error:"이용권 정보가 변경됐어요. 새로고침 후 사용 수량을 다시 확인해 주세요."},{status:409});
+      }
+      if ((profile[ticketField] || 0) < ticketAmount) {
         return NextResponse.json({ error: "이용권이 부족합니다." }, { status: 402 });
       }
     }
@@ -117,12 +131,19 @@ export async function POST(request: NextRequest) {
     const n8nPayload: Record<string, unknown> = {
       action,
       name: body.name,
-      sajuData: body.sajuData,
+      sajuData: action === "follow_up" ? body.sajuData
+        : withReadingGuidance(body.sajuData, newYear, body.unknownHour === true, body.work, useTicket),
       maritalStatus: body.maritalStatus,
       hasChildren: body.hasChildren,
       question: body.question,
       category: body.category,
-      ...(body.partnerFields || {}),
+      // 같은 결과 화면에서 이미 오간 꼬리질문 Q&A 목록(follow_up에서만 사용). n8n 워크플로우가
+      // 이 필드를 프롬프트에 반영해야 실제로 "이전 답변을 기억하는" 효과가 생긴다.
+      previousFollowUps: Array.isArray(body.previousFollowUps) ? body.previousFollowUps : undefined,
+      ...(newYear ? { targetYear: NEW_YEAR } : {
+        partnerData: body.partnerFields?.partnerData,
+        partnerSajuData: body.partnerFields?.partnerSajuData,
+      }),
     };
 
     const n8nRes = await fetch(webhookUrl, {
@@ -136,25 +157,67 @@ export async function POST(request: NextRequest) {
     }
 
     const data = await n8nRes.json();
+    const text = typeof data?.result_text === "string" ? data.result_text.trim() : "";
+    const main = text.split(action === "follow_up" ? "||" : "@@@")[0].trim();
+    if (!main) {
+      return NextResponse.json({ error: "풀이가 도착하지 않았어요. 잠시 후 다시 시도해 주세요." }, { status: 502 });
+    }
+    if (newYear && !hasNewYearReport(text)) {
+      return NextResponse.json(
+        { error: "신년사주에서 2027년 열두 달의 풀이를 모두 확인할 수 없어요. 이용권은 차감되지 않았습니다. 다시 시도해 주세요." },
+        { status: 502 }
+      );
+    }
 
     let newTicketCount: number | undefined;
     if (ticketField) {
-      newTicketCount = currentTicketCount - 1;
-      const { error: deductError } = await admin
-        .from("user_profiles")
-        .update({ [ticketField]: newTicketCount })
-        .eq("id", user.id);
+      // 서버가 계산한 장수만큼 잔액이 있을 때만 한 번에 차감한다.
+      const { data: decrementResult, error: deductError } = await admin.rpc("decrement_ticket_if_available", {
+        p_user_id: user.id,
+        p_field: ticketField,
+        p_amount: ticketAmount,
+      });
 
       if (deductError) {
-        console.error("티켓 차감 에러:", deductError);
+        console.error("티켓 차감 RPC 오류", deductError.code);
+        return NextResponse.json({ error: "이용권 처리 결과를 확인할 수 없습니다. 보유 내역을 확인해 주세요." }, { status: 503 });
       }
+      if (!Number.isInteger(decrementResult) || decrementResult < 0) {
+        return NextResponse.json({ error: "사용 가능한 이용권이 없습니다. 보유 내역을 확인해 주세요." }, { status: 402 });
+      }
+      newTicketCount = decrementResult;
     }
 
-    return NextResponse.json({
-      result_text: data.result_text,
+    // Occasionally the model starts directly with the opening paragraph, omitting its heading.
+    const needsDailyHeading = action === "analyze_saju" && !main.startsWith("#") && main.includes("\n## 일과 금전");
+    const artwork = includesArtwork(action, newTicketCount);
+    const receipt = artwork ? issueReceipt(user.id, body.artSelection, newYear) : undefined;
+    let archived = false;
+    if (receipt) {
+      // A collection outage must not turn a completed debit into a failed reading.
+      try {
+        const { error } = await admin.from("saju_art_library").upsert({
+          user_id: user.id, artwork_key: artKey(receipt.item), selection: receipt.item, received_at: receipt.item.date,
+        }, { onConflict: "user_id,artwork_key" });
+        archived = !error;
+      } catch { /* The browser retains a signed, account-bound copy. */ }
+    }
+    const response = NextResponse.json({
+      artwork,
+      receipt, archived,
+      result_text: needsDailyHeading ? `## 오늘의 한마디\n${text}` : text,
       standardTicket: ticketField === "standard_ticket" ? newTicketCount : undefined,
       premiumTicket: ticketField === "premium_ticket" ? newTicketCount : undefined,
     });
+    if (artwork) {
+      const options = {
+        httpOnly: true, sameSite: "strict" as const, secure: request.nextUrl.protocol === "https:",
+        path: ART_PATH, maxAge: ART_TTL_SECONDS,
+      };
+      response.cookies.set(ART_COOKIE, artworkPass(), options);
+      if (newYear) response.cookies.set(ANNUAL_COOKIE, artworkPass(true), options);
+    }
+    return response;
   } catch (err) {
     console.error("사주 웹훅 API 에러:", err);
     return NextResponse.json(

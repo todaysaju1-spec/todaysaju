@@ -4,22 +4,35 @@ export type TicketPackage = {
   price: number;
   tickets: number;
   label: string;
-  discount?: string;
 };
 
+export const UNIT_PRICE = 1000;
+export function nyang(count: number) {
+  const units: Record<number, string> = {1:"한", 2:"두", 3:"세", 4:"네", 5:"다섯", 10:"열"};
+  return (units[count] ?? count.toLocaleString("ko-KR")) + " 냥";
+}
 export const STANDARD_PACKAGES: TicketPackage[] = [
-  { id: "std-1", category: "standard", price: 3900, tickets: 1, label: "1회권" },
-  { id: "std-5", category: "standard", price: 17000, tickets: 5, label: "5회권", discount: "12% 할인" },
-  { id: "std-10", category: "standard", price: 29000, tickets: 10, label: "10회권", discount: "25% 할인" },
+  {id:"bokchae-1", category:"standard", label:"복채 한 냥", tickets:1, price:1000},
+  {id:"bokchae-3", category:"standard", label:"복채 주머니", tickets:3, price:3000},
+  {id:"bokchae-6", category:"standard", label:"복채 은주머니", tickets:6, price:5000},
+  {id:"bokchae-13", category:"standard", label:"복채 금주머니", tickets:13, price:10000},
 ];
 
-export const PREMIUM_PACKAGES: TicketPackage[] = [
-  { id: "prm-1", category: "premium", price: 19000, tickets: 1, label: "1회권" },
-  { id: "prm-5", category: "premium", price: 85000, tickets: 5, label: "5회권", discount: "10% 할인" },
-];
+export function discountPercent(pkg: TicketPackage) {
+  return Math.round((1 - pkg.price / (pkg.tickets * UNIT_PRICE)) * 1000) / 10;
+}
 
-export const ALL_TICKET_PACKAGES: TicketPackage[] = [...STANDARD_PACKAGES, ...PREMIUM_PACKAGES];
+export function packageForShortage(needed: number) {
+  return STANDARD_PACKAGES.find(pkg => pkg.tickets >= needed) ?? STANDARD_PACKAGES[0];
+}
+
+// 프리미엄 잔액은 인생 사주에서만 우선 사용한다. 신규 판매는 복채 이용권으로 통일한다.
+export function ticketCost(life: boolean, annual: boolean, premiumBalance: number) {
+  const legacy = life && premiumBalance > 0;
+  const amount = legacy ? 1 : life ? 5 : annual ? 3 : 1;
+  return { legacy, amount, label: legacy ? "프리미엄 1장" : "복채 " + nyang(amount) };
+}
 
 export function getTicketPackageById(id: string): TicketPackage | undefined {
-  return ALL_TICKET_PACKAGES.find((pkg) => pkg.id === id);
+  return STANDARD_PACKAGES.find((pkg) => pkg.id === id);
 }

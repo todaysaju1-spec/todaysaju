@@ -2,6 +2,33 @@
 
 import { useState } from "react";
 import ButtonSpinner from "@/components/ButtonSpinner";
+import { lunarToSolar } from "ssaju";
+import { parseBirthFromForm } from "@/lib/saju-dashboard-utils";
+
+// The profile has a single six-digit birth date. Show the conversion before
+// replacing the editable value so the same solar date reaches every reader.
+function LunarDate({ birth, apply }: { birth: string; apply: (date: string) => void }) {
+  const [leap, setLeap] = useState(false);
+  const parts = parseBirthFromForm(birth);
+  let solar = null;
+  if (parts && parts.month >= 1 && parts.month <= 12 && parts.day >= 1 && parts.day <= 30) {
+    try {
+      const { year, month, day } = lunarToSolar(parts.year, parts.month, parts.day, leap);
+      if (year <= 2030) solar = [year, month, day].map(n => String(n).padStart(2, "0")).join(".");
+    } catch {
+      // Invalid day of a short lunar month, or the selected month is not a leap month.
+    }
+  }
+  return <div className="mt-2 text-sm text-[var(--text-muted)]">
+    <label className="flex items-center gap-2 py-2">
+      <input className="accent-[var(--brand-primary)]" type="checkbox" checked={leap} onChange={e => setLeap(e.target.checked)}/> 윤달에 태어났어요
+    </label>
+    {solar
+      ? <button type="button" className="w-full border border-[var(--brand-primary)] text-[var(--brand-primary)] px-2 py-2"
+          onClick={() => apply(solar.replaceAll(".", "").slice(2))}>양력 {solar}로 변환해 입력</button>
+      : <p>{parts ? "음력 생년월일과 윤달 여부를 확인해 주세요." : "음력 날짜를 입력하면 양력으로 변환할 수 있어요."}</p>}
+  </div>;
+}
 
 type UserInfo = {
   name: string;
@@ -26,7 +53,10 @@ type PartnerInfo = {
 };
 
 type SajuInputFormProps = {
-  user: any;
+  user: unknown;
+  actionLabel?: string;
+  chartOnly?: boolean;
+  hidePartner?: boolean;
   userInfo: UserInfo;
   setUserInfo: (info: UserInfo) => void;
   partnerInfo: PartnerInfo;
@@ -64,15 +94,18 @@ export default function SajuInputForm({
   onFetchPartnerSavedInfo,
   onSavePartnerInfo,
   onAnalyze,
+  actionLabel,
+  chartOnly,
+  hidePartner,
 }: SajuInputFormProps) {
-  const [showOptional, setShowOptional] = useState(false);
+  const [showOptional, setShowOptional] = useState(Boolean(actionLabel && !hidePartner && partnerInfo.birth));
 
   return (
     <div id="saju-input-form" className="space-y-8 animate-in fade-in slide-in-from-bottom-8 duration-500 mt-2 scroll-mt-28 md:scroll-mt-32">
       {/* 입력 폼 배경 */}
       <div className="bg-[var(--bg-surface)]/90 backdrop-blur-xl p-7 rounded-3xl border border-[var(--border-strong)]/60 shadow-2xl space-y-6 text-left relative z-20">
         {/* 👇 새로 추가할 '내 명식 자동 입력' 버튼 👇 */}
-        {user && (
+        {!!user && (
           <div className="flex justify-end -mt-2 mb-2">
             <button
               type="button"
@@ -83,15 +116,15 @@ export default function SajuInputForm({
               {isMyInfoLoading ? (
                 <span className="inline-flex items-center gap-2"><ButtonSpinner /> 처리 중...</span>
               ) : (
-                "✨ 내 사주 명식 자동 입력하기"
+                "저장한 내 명식 불러오기"
               )}
             </button>
           </div>
         )}
         {/* 1. 성함 */}
         <div>
-          <label className="block text-sm font-medium text-[var(--text-muted)] mb-2 ml-1">성함</label>
-          <input type="text" placeholder="예: 홍길동" value={userInfo.name}
+          <label htmlFor="hk-name" className="block text-sm font-medium text-[var(--text-muted)] mb-2 ml-1">성함</label>
+          <input id="hk-name" type="text" placeholder="예: 홍길동" value={userInfo.name}
             onChange={(e) => setUserInfo({ ...userInfo, name: e.target.value })}
             className="w-full bg-[var(--bg-base)] border border-[var(--border-default)] rounded-xl px-4 py-4 text-base text-[var(--text-body)] focus:outline-none focus:border-[var(--brand-primary)] transition-colors"
           />
@@ -125,11 +158,14 @@ export default function SajuInputForm({
 
         {/* 3. 생년월일 */}
         <div>
-          <label className="block text-sm font-medium text-[var(--text-muted)] mb-2 ml-1">생년월일 (6자리)</label>
-          <input type="number" placeholder="950505" value={userInfo.birth}
-            onChange={(e) => setUserInfo({ ...userInfo, birth: e.target.value })}
+          <label htmlFor="hk-birth" className="block text-sm font-medium text-[var(--text-muted)] mb-2 ml-1">생년월일 (6자리)</label>
+          <input id="hk-birth" type="text" inputMode="numeric" maxLength={6} placeholder="예: 950505" value={userInfo.birth}
+            onChange={(e) => setUserInfo({ ...userInfo, birth: e.target.value.replace(/\D/g, "") })}
             className="w-full bg-[var(--bg-base)] border border-[var(--border-default)] rounded-xl px-4 py-4 text-base text-[var(--text-body)] focus:outline-none focus:border-[var(--brand-primary)]"
           />
+          {actionLabel && userInfo.calendarType === "음력" && (
+            <LunarDate birth={userInfo.birth} apply={birth => setUserInfo({ ...userInfo, birth, calendarType: "양력" })}/>
+          )}
         </div>
 
         {/* 4. 태어난 시간 */}
@@ -138,13 +174,14 @@ export default function SajuInputForm({
           <div className="grid grid-cols-2 gap-2 mb-3">
             <button type="button" onClick={() => setUserInfo({ ...userInfo, isTimeKnown: false, hour: "99" })}
               className={`py-3 rounded-xl text-sm font-bold border transition-all ${!userInfo.isTimeKnown ? "bg-[var(--brand-primary)]/20 border-[var(--brand-primary)] text-[var(--brand-primary-soft)]" : "bg-[var(--bg-base)] border-[var(--border-default)] text-[var(--text-muted)]"}`}>
-              ❔ 시간 모름
+              시간 모름
             </button>
             <button type="button" onClick={() => setUserInfo({ ...userInfo, isTimeKnown: true, hour: "12" })}
               className={`py-3 rounded-xl text-sm font-bold border transition-all ${userInfo.isTimeKnown ? "bg-[var(--brand-primary)]/20 border-[var(--brand-primary)] text-[var(--brand-primary-soft)]" : "bg-[var(--bg-base)] border-[var(--border-default)] text-[var(--text-muted)]"}`}>
-              🕒 시간 입력
+              시간 입력
             </button>
           </div>
+          {actionLabel && !userInfo.isTimeKnown && <p className="text-xs text-[var(--text-muted)]">시간을 모르면 낮 12시 기준으로 풀이해요.</p>}
           {/* 시간 입력칸 (시간을 안다고 선택했을 때만 보임) */}
           {userInfo.isTimeKnown && (
             <div className="grid grid-cols-2 gap-2 animate-in fade-in zoom-in-95">
@@ -158,15 +195,16 @@ export default function SajuInputForm({
           )}
         </div>
 
-        <button
+        {!chartOnly && <button
           type="button"
+          aria-expanded={showOptional}
           onClick={() => setShowOptional((prev) => !prev)}
           className="w-full py-3 rounded-xl text-sm font-bold border border-[var(--border-default)] bg-[var(--bg-base)] text-[var(--text-muted)] hover:border-[var(--brand-primary)]/50 hover:text-[var(--text-body)] transition-all"
         >
-          {showOptional ? "선택 정보 접기 ▲" : "결혼·자녀·상대 정보 입력하기 (선택) ▼"}
-        </button>
+          {showOptional ? "선택 정보 접기 ▲" : hidePartner ? "결혼·자녀 정보 입력하기 (선택) ▼" : "결혼·자녀·상대 정보 입력하기 (선택) ▼"}
+        </button>}
 
-        {showOptional && (
+        {!chartOnly && showOptional && (
         <div className="space-y-6 animate-in fade-in slide-in-from-top-2 duration-300">
         {/* 5. 결혼/자녀 유무 */}
         <div className="grid grid-cols-2 gap-4 pt-2 border-t border-[var(--border-default)]/50">
@@ -194,7 +232,7 @@ export default function SajuInputForm({
           </div>
         </div>
         {/* 6. 파트너 정보 입력 (추가) */}
-        <div className="mt-6 p-4 bg-[var(--bg-muted)] rounded-xl border border-[var(--border-strong)]">
+        {!hidePartner && <div className="mt-6 p-4 bg-[var(--bg-muted)] rounded-xl border border-[var(--border-strong)]">
           {/* 모바일 가독성을 위해 제목과 버튼을 위아래로 분리했습니다 */}
           <div className="flex flex-col space-y-3 mb-4">
 
@@ -205,7 +243,7 @@ export default function SajuInputForm({
 
             {/* 버튼 그룹 (반반 꽉 차게 디자인) */}
             <div className="flex flex-wrap gap-2 w-full">
-              {user && (
+              {!!user && (
                 <button
                   type="button"
                   onClick={onFetchPartnerSavedInfo}
@@ -268,10 +306,14 @@ export default function SajuInputForm({
               </div>
               <input
                 placeholder="생년월일 (6자리)"
+                inputMode="numeric" maxLength={6} aria-label="상대 생년월일 (6자리)"
                 className="w-full bg-[var(--bg-base)] p-3 rounded-xl text-sm text-[var(--text-body)] border border-[var(--border-default)]"
                 value={partnerInfo.birth}
-                onChange={(e) => setPartnerInfo({ ...partnerInfo, birth: e.target.value })}
+                onChange={(e) => setPartnerInfo({ ...partnerInfo, birth: e.target.value.replace(/\D/g, "") })}
               />
+              {actionLabel && partnerInfo.calendarType === "음력" && (
+                <LunarDate birth={partnerInfo.birth} apply={birth => setPartnerInfo({ ...partnerInfo, birth, calendarType: "양력" })}/>
+              )}
               <div className="flex gap-2">
                 <button type="button" onClick={() => setPartnerInfo({ ...partnerInfo, isTimeKnown: false })}
                   className={`flex-1 py-2 rounded-lg text-xs border ${!partnerInfo.isTimeKnown ? "border-[var(--brand-primary)]" : "border-[var(--border-default)]"}`}>시간 모름</button>
@@ -298,7 +340,7 @@ export default function SajuInputForm({
               )}
             </div>
           )}
-        </div>
+        </div>}
         </div>
         )}
         {/* 개인정보 동의 체크박스 */}
@@ -325,8 +367,8 @@ export default function SajuInputForm({
         >
           {isAnalyzeLoading ? (
             <span className="inline-flex items-center gap-2"><ButtonSpinner /> 처리 중...</span>
-          ) : hasUsedDailyFree ? (
-            <>🎟️ 티켓 1장으로 다시 보기</>
+          ) : actionLabel ? actionLabel : hasUsedDailyFree ? (
+            <>🎟️ 복채 한 냥으로 다시 보기</>
           ) : (
             <>오늘의 사주 무료보기 ✨</>
           )}

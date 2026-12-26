@@ -79,8 +79,8 @@ export default async function SharedResultPage({
   });
 
   return (
-    <div className="min-h-screen bg-[var(--bg-base)] flex flex-col items-center justify-center p-5 md:p-6">
-      <div className="w-full max-w-lg bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-3xl p-6 md:p-8 shadow-2xl">
+    <div className="hk-shared min-h-screen bg-[var(--bg-base)] flex flex-col items-center justify-center p-5 md:p-6">
+      <div className="w-full max-w-2xl bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-3xl p-6 md:p-8 shadow-2xl">
         <div className="text-center mb-6">
           <div className="text-xs text-[var(--text-muted)] mb-2">{formattedDate}</div>
           <h1

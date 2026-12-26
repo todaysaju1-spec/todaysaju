@@ -46,6 +46,9 @@ export default function FortuneMenuSection({
                 <div className="text-[var(--text-body)] font-bold text-lg">내 사주 명식표 무료로 바로 보기</div>
                 <div className="text-[var(--text-muted)] text-xs mt-1">
                   나의 타고난 오행, 십성, 대운/세운의 흐름을 전문가용 차트로 한눈에 확인하세요.
+                  <span className="block mt-0.5 text-[10px] opacity-80">
+                    ※ 표·차트만 제공돼요. 문장으로 풀어주는 AI 풀이는 아래 &ldquo;오늘의 운세&rdquo;에서 확인하세요.
+                  </span>
                 </div>
               </div>
             </div>
@@ -61,12 +64,12 @@ export default function FortuneMenuSection({
           >
             <div className="absolute top-0 right-0 bg-[var(--brand-primary)] text-[var(--text-on-brand)] font-extrabold text-[10px] px-3 py-1 rounded-bl-xl z-30">BEST</div>
             <div className="absolute right-4 top-1/2 -translate-y-1/2 bg-[var(--bg-elevated)] border border-[var(--brand-primary)]/50 px-2 py-0.5 rounded-md shadow-sm z-30">
-              <span className="text-[10px] font-bold text-[var(--brand-primary)]">👑 1장</span>
+              <span className="text-[10px] font-bold text-[var(--brand-primary)]">복채 다섯 냥</span>
             </div>
             <div className="flex items-center gap-3 relative z-30 pr-16">
               <div className="text-3xl">👑</div>
               <div>
-                <div className="text-[var(--text-body)] font-bold text-lg">프리미엄 총 사주운세</div>
+                <div className="text-[var(--text-body)] font-bold text-lg">인생 사주</div>
                 <div className="text-[var(--text-muted)] text-xs mt-1">인생 총평 + 재물/직업 + 연애/가족 + 건강/행운 프리미엄 정밀 분석</div>
               </div>
             </div>
@@ -89,7 +92,7 @@ export default function FortuneMenuSection({
                   </span>
                 ) : (
                   <span className="text-[10px] font-bold text-[var(--brand-primary)] bg-[var(--bg-elevated)] border border-[var(--brand-primary)]/50 px-2 py-0.5 rounded-md shadow-sm">
-                    🎟️ 1장
+                    복채 한 냥
                   </span>
                 )}
               </div>

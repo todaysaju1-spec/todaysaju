@@ -1,8 +1,11 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { ToastProvider } from "./ToastProvider";
 
-export default function Providers({ children }: { children: ReactNode }) {
-  return <ToastProvider>{children}</ToastProvider>;
+const HanokContext = createContext(false);
+export const useHanok = () => useContext(HanokContext);
+
+export default function Providers({ children, hanok }: { children: ReactNode; hanok: boolean }) {
+  return <HanokContext.Provider value={hanok}><ToastProvider>{children}</ToastProvider></HanokContext.Provider>;
 }

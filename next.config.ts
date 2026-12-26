@@ -1,10 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // 2. TypeScript (타입 검사기) 에러 무시!
-  typescript: {
-    ignoreBuildErrors: true,
-  },
+  outputFileTracingIncludes: { "/api/saju/artwork": ["./assets/saju-art/**/*.webp"] },
 };
 
 export default nextConfig;

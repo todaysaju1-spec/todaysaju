@@ -116,7 +116,7 @@ export default function LandingHero({
                 ? "저장된 명식으로 바로 오늘의 운세를 볼 수 있어요."
                 : "복잡한 회원가입 없이 단 1초 만에 시작하세요."}
               <br />
-              지금 시작하면 심층 풀이용 <span className="text-[var(--brand-primary)] font-bold text-lg">스탠다드 패스 1장</span>을 드립니다.
+              오늘의 사주는 하루 한 번 무료예요. 주제별 풀이는 <span className="text-[var(--brand-primary)] font-bold text-lg">복채 한 냥</span>으로 시작하세요.
             </p>
           </div>
         </>

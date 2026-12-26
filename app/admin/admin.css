@@ -1,0 +1,57 @@
+.saju-admin {min-height:100dvh; background:#140f0d; color:#fff5e6; word-break:keep-all; font-variant-numeric:tabular-nums}
+.saju-admin.admin-auth {background:linear-gradient(#100c0a66,#100c0ae8),url(/hanok/garden.webp) center / cover}
+.saju-admin button {cursor:pointer}
+.saju-admin button:disabled {cursor:default}
+.saju-admin button:focus-visible,.saju-admin a:focus-visible {outline:2px solid #ffdb90; outline-offset:2px}
+.saju-admin .text-gray-400,.saju-admin .text-gray-500 {color:#c4b7a9}
+.saju-admin .ops-brand,.ops-top,.ops-line,.ops-filter,.ops-period,.ops-tabs {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.saju-admin .ops-brand {background:linear-gradient(90deg,#1f130fed,#23160750),url(/hanok/study.webp) 65% 46% / cover;border:1px solid #64492f;border-radius:14px;justify-content:space-between;padding:28px;margin-bottom:14px}
+.ops-brand h1,.ops h2,.ops h3,.ops-annual b,.ops-summary strong {font-family:"Noto Serif KR","Batang",serif;font-weight:700}
+.ops-brand h1 {font-size:clamp(20px,3vw,30px);display:flex;gap:8px;align-items:center}
+.ops-brand small {color:#ffd996;font:700 12px sans-serif;padding:3px 5px;border-radius:4px;border:1px solid #c19760}
+.ops-brand h1 span {font:500 15px sans-serif;margin-left:6px;color:#e3c5a3}
+.ops-brand button,.ops-line button,.ops-period button,.ops-tabs button,.ops-filter :is(input,select) {border:1px solid #654c38;background:#251b16;color:#eddac0;min-height:44px;padding:8px 14px;border-radius:9px;font-size:14px;display:flex;gap:7px;align-items:center;justify-content:center}
+.ops-tabs button {flex:1}
+.ops-tabs button[aria-pressed=true],.ops-period button[aria-pressed=true],.ops-line button {background:#f6d39c;border-color:#ffdfac;color:#2d1b11;font-weight:700}
+.ops-filter {padding:16px}
+.ops-filter input {min-width:145px;flex:1}
+.ops,.ops-summary,.ops-columns,.ops-annual {display:grid;gap:16px}
+.ops-top,.ops-line {justify-content:space-between}
+.ops-top h2 {font-size:25px}
+.ops-period {gap:5px}
+.ops-summary {grid-template-columns:repeat(4,minmax(0,1fr))}
+.ops-columns {grid-template-columns:1.15fr 1fr}
+.ops-summary>div,.ops article,.ops [role=status] {border:1px solid #513a2a;border-radius:14px;padding:22px;background:#241a15}
+.ops-summary strong {display:block;font-size:clamp(20px,2.4vw,31px);color:#ffda98;margin:9px 0;overflow-wrap:anywhere}
+.ops h3 {font-size:20px;margin-bottom:19px}
+.ops p {font-size:14px;line-height:1.65;color:#d1bcaa}
+.ops article p {margin-top:16px}
+.ops-row {display:grid;grid-template-columns:134px 1fr auto;gap:12px;align-items:center;font-size:14px;margin:13px 0}
+.ops-row div {border-radius:6px;background:#493528;overflow:hidden}
+.ops-row i {display:block;height:7px;background:linear-gradient(90deg,#be8054,#ffe2a0);border-radius:6px}
+.ops-row b,.ops-line b,.ops-annual span,.ops a {color:#ffda98}
+.ops-line b {margin-left:6px}
+.ops a {text-decoration:underline}
+.ops-annual {border-radius:12px;padding:22px;background:linear-gradient(90deg,#0c131cfa,#0c131c2e),url(/hanok/garden.webp) center 38% / cover;gap:8px}
+.ops-annual b {font-size:21px}
+.ops-annual strong {font-size:26px}
+@media(max-width:840px) {
+  .ops-columns {grid-template-columns:1fr}
+  .ops-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ops,.ops-summary,.ops-columns,.ops-tabs {gap:8px}
+  .ops-summary>div,.ops article,.saju-admin .ops-brand {padding:15px}
+  .ops-top {margin-bottom:10px}
+  .ops-tabs button {padding:8px 1px;font-size:13px;word-spacing:-2px}
+  .ops-brand h1 span {display:none}
+  .ops p {font-size:13px}
+  .ops-line {font-size:14px}
+  .ops-line button {width:100%}
+}
+@media(max-width:480px) {
+  .ops-tabs {gap:4px}
+  .ops-tabs button {font-size:12px}
+  .ops-summary>div {padding:12px}
+  .ops-brand button {font-size:13px;padding:8px}
+  .ops-filter {gap:6px;padding:12px}
+  .ops-filter :is(input,select) {padding:6px 8px;font-size:13px}
+}

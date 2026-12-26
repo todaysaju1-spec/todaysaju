@@ -7,6 +7,7 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) {
     return NextResponse.json({ error: auth.message }, { status: auth.status });
   }
+  if (request.nextUrl.searchParams.get("check") === "1") return NextResponse.json({ ok: true });
 
   try {
     const admin = createSupabaseAdmin();

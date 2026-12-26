@@ -3,11 +3,10 @@
 import { useState } from "react";
 import { Share2 } from "lucide-react";
 import type { SajuResult } from "ssaju";
-import { BRANCH_TO_OHANG, getOhangStyle, OHANG_THEME, STEM_TO_OHANG, type OhangKey } from "@/lib/saju-dashboard-utils";
+import { BRANCH_TO_OHANG, getOhangStyle, STEM_TO_OHANG } from "@/lib/saju-dashboard-utils";
 import { shareMyeongsikImage, type MyeongsikSharePillar } from "@/lib/share-myeongsik";
 import { useToast } from "@/components/ToastProvider";
-
-const OHANG_ORDER: OhangKey[] = ["목", "화", "토", "금", "수"];
+import OhangSangsaengDiagram from "@/components/saju/OhangSangsaengDiagram";
 
 type SajuMyeongsikCardProps = {
   name: string;
@@ -97,30 +96,30 @@ export default function SajuMyeongsikCard({ name, birthLabel, sajuResult }: Saju
             일간 {sajuResult.dayStem} · {sajuResult.advanced.geukguk}
           </p>
 
-          <div className="grid grid-cols-4 gap-2 md:gap-3 mt-5">
+          <div className="grid grid-cols-4 gap-1.5 md:gap-2.5 mt-4 max-w-[320px] md:max-w-[380px] mx-auto">
             {pillars.map((pillar) => {
               const stemStyle = getOhangStyle(STEM_TO_OHANG[pillar.stem] ?? "토", "solid");
               const branchStyle = getOhangStyle(BRANCH_TO_OHANG[pillar.branch] ?? "토", "solid");
               return (
-                <div key={pillar.label} className="flex flex-col items-center gap-1.5">
+                <div key={pillar.label} className="flex flex-col items-center gap-1">
                   <span className="text-[10px] md:text-xs font-bold text-[#6b5344]">{pillar.label}</span>
                   <div
-                    className={`w-full aspect-square rounded-2xl flex items-center justify-center ${
-                      pillar.highlight ? "ring-2 ring-[#c9a227] ring-offset-2 ring-offset-[#fff6e8]" : ""
+                    className={`w-full h-14 md:h-16 rounded-xl flex items-center justify-center ${
+                      pillar.highlight ? "ring-2 ring-[#c9a227] ring-offset-1 ring-offset-[#fff6e8]" : ""
                     }`}
                     style={{ backgroundColor: stemStyle.backgroundColor }}
                   >
-                    <span className="text-[28px] md:text-4xl lg:text-5xl font-bold text-white leading-none">
+                    <span className="text-[22px] md:text-3xl font-bold text-white leading-none">
                       {pillar.stem}
                     </span>
                   </div>
                   <div
-                    className={`w-full aspect-square rounded-2xl flex items-center justify-center ${
-                      pillar.highlight ? "ring-2 ring-[#c9a227] ring-offset-2 ring-offset-[#fff6e8]" : ""
+                    className={`w-full h-14 md:h-16 rounded-xl flex items-center justify-center ${
+                      pillar.highlight ? "ring-2 ring-[#c9a227] ring-offset-1 ring-offset-[#fff6e8]" : ""
                     }`}
                     style={{ backgroundColor: branchStyle.backgroundColor }}
                   >
-                    <span className="text-[28px] md:text-4xl lg:text-5xl font-bold text-white leading-none">
+                    <span className="text-[22px] md:text-3xl font-bold text-white leading-none">
                       {pillar.branch}
                     </span>
                   </div>
@@ -134,21 +133,11 @@ export default function SajuMyeongsikCard({ name, birthLabel, sajuResult }: Saju
             })}
           </div>
 
-          <div className="flex justify-center gap-3 md:gap-4 mt-5">
-            {OHANG_ORDER.map((key) => {
-              const style = getOhangStyle(key, "solid");
-              return (
-                <div key={key} className="flex flex-col items-center gap-1">
-                  <span
-                    className="w-8 h-8 md:w-9 md:h-9 rounded-full text-white text-xs md:text-sm font-bold flex items-center justify-center"
-                    style={{ backgroundColor: style.backgroundColor }}
-                  >
-                    {sajuResult.fiveElements[key] ?? 0}
-                  </span>
-                  <span className="text-[9px] md:text-[11px] text-[#5c4a3a]">{OHANG_THEME[key].label}</span>
-                </div>
-              );
-            })}
+          <div className="mt-4 rounded-2xl bg-[#fff8ee]/80 border border-[#c9a227]/35 px-2 pt-3 pb-2 md:px-3 md:pt-3.5 md:pb-2.5">
+            <p className="text-[11px] md:text-sm font-bold text-[#7a2e24] tracking-wide text-center">
+              오행 상생
+            </p>
+            <OhangSangsaengDiagram fiveElements={sajuResult.fiveElements} />
           </div>
         </div>
       </div>

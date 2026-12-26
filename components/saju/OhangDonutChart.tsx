@@ -170,6 +170,7 @@ export default function OhangDonutChart({ sajuResult, onMenuSelect }: OhangDonut
         buttons={[
           { label: "💰 금전/재물운 자세히 보기", menuTitle: "금전/재물" },
           { label: "💼 직업운 자세히 보기", menuTitle: "직업운" },
+          { label: "🏪 사업운 자세히 보기", menuTitle: "사업운" },
         ]}
       />
     </div>

@@ -1,0 +1,53 @@
+import { NextRequest, NextResponse } from "next/server";
+import { verifyAdminRequest } from "@/lib/admin-auth";
+import { createSupabaseAdmin } from "@/lib/supabase-admin";
+import { NEW_YEAR_TITLE } from "@/lib/new-year-reading";
+
+export async function GET(req: NextRequest) {
+  const auth = await verifyAdminRequest(req);
+  if (!auth.ok) return NextResponse.json({error:auth.message},{status:auth.status});
+  const days = Number(req.nextUrl.searchParams.get("days"));
+  if (![1,7,30].includes(days)) return NextResponse.json({error:"기간을 확인해 주세요."},{status:400});
+  const now = new Date();
+  const end = now.toISOString();
+  const midnight = new Date(now.getTime() + 9*3600000).toISOString().slice(0,10);
+  const start = new Date(Date.parse(midnight+"T00:00:00+09:00") - (days-1)*86400000).toISOString();
+  const db = createSupabaseAdmin();
+  async function count(table:string, filters: Record<string,string|boolean> = {}, date = "created_at") {
+    let q = db.from(table).select("*",{count:"exact",head:true}).gte(date,start).lte(date,end);
+    for (const [field,value] of Object.entries(filters)) q=q.eq(field,value);
+    const {count,error} = await q;
+    if(error || count === null) throw new Error(table);
+    return count;
+  }
+  async function payments() {
+    let revenue=0, orders=0, standard=0, premium=0;
+    for(let offset=0;; offset+=500) {
+      const {data,error}=await db.from("payment_logs").select("amount_krw,ticket_type,ticket_count")
+        .gte("created_at",start).lte("created_at",end).eq("status","PAID").like("order_name","[오늘의사주]%")
+        .order("id").range(offset,offset+499);
+      if(error || !data) throw new Error("payments");
+      for(const row of data) {
+        revenue+=row.amount_krw ?? 0;
+        orders++;
+        if(row.ticket_type==="premium") premium+=row.ticket_count ?? 0;
+        if(row.ticket_type==="standard") standard+=row.ticket_count ?? 0;
+      }
+      if(data.length<500) return {revenue,orders,standard,premium};
+    }
+  }
+  try {
+    const history=(type:string)=>count("saju_history",{type});
+    const events=(event_name:string)=>count("analytics_events",{event_name});
+    const [paid,free,menu,annual,life,daily,follow,art,annualArt,checkout,failed,cancelled] = await Promise.all([
+      payments(),history("free"),history("menu"),count("saju_history",{type:"menu",title:NEW_YEAR_TITLE}),
+      history("premium"),history("standard"),history("followup"),
+      count("saju_art_library",{},"received_at"),count("saju_art_library",{"selection->>annual":"true"},"received_at"),
+      events("charge_modal_opened"),events("payment_failed"),events("payment_cancelled"),
+    ]);
+    return NextResponse.json({start,end,...paid,free,annual,topics:Math.max(0,menu-annual),life,daily,follow,art,annualArt,checkout,failed,cancelled},
+      {headers:{"Cache-Control":"private, no-store"}});
+  } catch {
+    return NextResponse.json({error:"집계 자료를 불러올 수 없습니다."},{status:503});
+  }
+}

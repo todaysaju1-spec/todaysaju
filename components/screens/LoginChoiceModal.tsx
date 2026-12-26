@@ -32,6 +32,7 @@ export default function LoginChoiceModal({
         onClick={(e) => e.stopPropagation()}
       >
         <button
+          aria-label="로그인 닫기"
           onClick={onClose}
           className="absolute top-4 right-4 text-[var(--text-muted)] hover:text-[var(--text-body)] text-xl leading-none"
         >
@@ -39,7 +40,7 @@ export default function LoginChoiceModal({
         </button>
 
         <h3 className="text-xl font-bold text-[var(--text-body)] text-center mb-1">로그인하고 시작하기</h3>
-        <p className="text-xs text-[var(--text-muted)] text-center mb-6">1초 만에 가입 없이 바로 시작하세요.</p>
+        <p className="text-sm text-[var(--text-muted)] text-center mb-6">로그인하면 이용권과 지난 풀이를 확인할 수 있어요.</p>
 
         <div className="flex flex-col gap-3">
           <button

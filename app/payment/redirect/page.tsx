@@ -4,8 +4,8 @@ import { Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { safeSessionGetJSON, safeSessionRemoveItem } from "@/lib/safe-storage";
-
-const DEFAULT_PACKAGE_ID = "std-1";
+import { trackEvent } from "@/lib/analytics";
+import { paymentHelp } from "@/lib/payment-order";
 
 type PendingPackage = {
   id: string;
@@ -15,9 +15,9 @@ type PendingPackage = {
   label: string;
 };
 
-function resolvePendingPackageId(): string {
+function resolvePendingPackageId() {
   const pkg = safeSessionGetJSON<PendingPackage | null>("pending_payment_package", null);
-  return pkg?.id || DEFAULT_PACKAGE_ID;
+  return pkg?.id;
 }
 
 function PaymentRedirectContent() {
@@ -38,8 +38,10 @@ function PaymentRedirectContent() {
 
         if (isCancelled) {
           alert("결제가 취소되었습니다.");
+          trackEvent("payment_cancelled", { via: "redirect" });
         } else {
           alert(`결제 실패: ${message || code}`);
+          trackEvent("payment_failed", { via: "redirect" });
         }
         router.replace("/");
         return;
@@ -52,7 +54,7 @@ function PaymentRedirectContent() {
         const accessToken = sessionData.session?.access_token;
 
         if (!accessToken) {
-          alert("로그인 정보를 확인할 수 없습니다. 메인 페이지에서 다시 로그인해 주세요.");
+          alert(paymentHelp(paymentId));
           router.replace("/");
           return;
         }
@@ -71,12 +73,14 @@ function PaymentRedirectContent() {
 
         if (!confirmRes.ok) {
           console.error("결제 검증 실패:", confirmJson.error);
-          alert(`결제는 완료되었으나 티켓 반영 중 오류가 발생했습니다: ${confirmJson.error}\n고객센터로 문의해 주세요.`);
+          alert(paymentHelp(paymentId));
+          trackEvent("payment_failed", { via: "redirect", stage: "confirm" });
           router.replace("/");
           return;
         }
 
-        alert("✅ 결제가 완료되었습니다! 티켓이 충전되었습니다! 🎉");
+        alert("결제가 완료되어 복채가 충전되었습니다.");
+        trackEvent("payment_succeeded", { via: "redirect" });
         router.replace("/");
         return;
       }
@@ -84,11 +88,14 @@ function PaymentRedirectContent() {
       router.replace("/");
     };
 
-    handleRedirect();
+    handleRedirect().catch(() => {
+      alert(paymentHelp(searchParams.get("paymentId") ?? "확인 불가"));
+      router.replace("/");
+    });
   }, [searchParams, router]);
 
   return (
-    <div className="min-h-screen bg-[#0a0514] flex items-center justify-center text-gray-400 animate-pulse">
+    <div className="hk-return min-h-screen bg-[var(--bg-base)] flex items-center justify-center text-[var(--text-muted)]">
       결제 결과를 확인하는 중...
     </div>
   );
@@ -98,7 +105,7 @@ export default function PaymentRedirectPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#0a0514] flex items-center justify-center text-gray-400 animate-pulse">
+        <div className="hk-return min-h-screen bg-[var(--bg-base)] flex items-center justify-center text-[var(--text-muted)]">
           결제 결과를 확인하는 중...
         </div>
       }

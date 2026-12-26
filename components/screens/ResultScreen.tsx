@@ -4,7 +4,10 @@ import { Sparkles, CheckCircle2, Share2 } from "lucide-react";
 import ButtonSpinner from "@/components/ButtonSpinner";
 import { extractTeaser } from "@/lib/share-teaser";
 import ResultReading from "@/components/saju/ResultReading";
+import type { ReadingChart } from "@/lib/reading-chart";
 import type { ClientTenantTheme } from "./types";
+import { useHanok } from "@/components/Providers";
+import { useState } from "react";
 
 type UserInfo = {
   name: string;
@@ -29,8 +32,11 @@ type PartnerInfo = {
 };
 
 type ResultScreenProps = {
+  openArtLibrary?: () => void;
+  chart?: ReadingChart | null;
+  readingTitle?: string;
   tenantTheme: ClientTenantTheme | null;
-  user: any;
+  user: unknown;
   userInfo: UserInfo;
   setUserInfo: (info: UserInfo) => void;
   partnerInfo: PartnerInfo;
@@ -55,6 +61,9 @@ type ResultScreenProps = {
 
 // 🎬 [씬 4] 오늘의 무료 사주 결과 + 꼬리질문 + 명식 확인/수정 아코디언
 export default function ResultScreen({
+  openArtLibrary,
+  chart,
+  readingTitle,
   tenantTheme,
   user,
   userInfo,
@@ -78,6 +87,8 @@ export default function ResultScreen({
   onSavePartnerInfo,
   onFinishEditing,
 }: ResultScreenProps) {
+  const hanok = useHanok();
+  const [draft, setDraft] = useState("");
   const handleShare = async () => {
     if (!sajuResultText) return;
     const teaser = extractTeaser(sajuResultText, userInfo.name);
@@ -112,7 +123,8 @@ export default function ResultScreen({
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-8 duration-700">
 
       {/* 1. 오늘의 무료 종합 사주 리포트 (미끼 투척) */}
-      <div className="bg-gradient-to-br from-[var(--bg-elevated)] to-[var(--bg-base)] p-6 rounded-3xl border-2 border-[var(--brand-primary)]/50 shadow-[0_0_30px_rgba(212,175,55,0.15)] relative overflow-hidden">
+      <div className={hanok ? "hk-paper" : "bg-gradient-to-br from-[var(--bg-elevated)] to-[var(--bg-base)] p-6 rounded-3xl border-2 border-[var(--brand-primary)]/50 shadow-[0_0_30px_rgba(212,175,55,0.15)] relative overflow-hidden"}>
+        {hanok ? <h2>{userInfo.name ? userInfo.name + "님의 " : ""}{readingTitle || "사주 풀이"}</h2> : <>
         <div className="absolute top-0 right-0 bg-[var(--brand-primary)] text-[var(--text-on-brand)] text-[10px] font-extrabold px-3 py-1 rounded-bl-xl uppercase tracking-wider">
           당신의 운세
         </div>
@@ -130,9 +142,14 @@ export default function ResultScreen({
           <h3 className="text-base font-bold text-[var(--text-body)]">
             {userInfo.name}님의 <span className="text-[var(--brand-primary)]">오늘</span> 운세
           </h3>
+          <span className="text-[10px] font-bold text-[var(--text-muted)] bg-[var(--bg-base)] border border-[var(--border-default)] px-2 py-0.5 rounded-full">
+            무료 · 하루 1회
+          </span>
         </div>
 
-        <ResultReading text={sajuResultText} />
+        </>}
+        <ResultReading text={sajuResultText} chart={hanok ? chart : null} />
+        {hanok && chart?.artwork && openArtLibrary && <button type="button" className="hk-library-link" onClick={openArtLibrary}>나의 그림 보관함 <span>다시 보기 ›</span></button>}
 
         {/* 📤 결과 공유하기 */}
         <button
@@ -146,8 +163,18 @@ export default function ResultScreen({
         {/* --- 꼬리질문 UI 시작 --- */}
         <div className="mt-8 pt-6 border-t border-[var(--border-default)]/50 animate-in fade-in slide-in-from-bottom-4 duration-700 mb-6">
 
+          {hanok && !isFollowUpLoading && (
+            <form className="mb-6" onSubmit={e => { e.preventDefault(); if (draft.trim() && !isAnyActionLoading) onAskFollowUp(draft.trim()); }}>
+              <label className="block font-bold">더 물어보고 싶은 이야기
+                <textarea className="mt-3 block w-full rounded-lg border border-[var(--border-default)] p-3 font-normal" rows={3}
+                  value={draft} onChange={e => setDraft(e.target.value)} maxLength={200} placeholder="궁금한 점을 직접 적어 주세요."/>
+              </label>
+              <button className="mt-2 w-full rounded-lg bg-[var(--brand-primary)] px-2 py-3 text-sm text-[var(--text-on-brand)] disabled:opacity-50"
+                disabled={!draft.trim() || isAnyActionLoading}>추가 질문하기 · 복채 한 냥</button>
+            </form>
+          )}
           {/* 1. 최초 상태 (결과가 없을 때 상단에 표시) */}
-          {!followUpResult && !isFollowUpLoading && (
+          {suggestedQuestions.length > 0 && !followUpResult && !isFollowUpLoading && (
             <>
               <h4 className="text-[var(--brand-primary-soft)] text-sm font-bold mb-4 flex items-center gap-2">
                 ✨ 더 궁금한 내용이 있나요?
@@ -161,9 +188,12 @@ export default function ResultScreen({
                       onAskFollowUp(q);
                     }}
                     disabled={isAnyActionLoading || isFollowUpLoading}
-                    className="bg-[var(--bg-muted)] border border-[var(--border-strong)] hover:border-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/10 text-[var(--text-muted)] hover:text-[var(--brand-primary-soft)] text-sm md:text-base font-medium px-4 py-3.5 rounded-2xl transition-all text-left leading-relaxed disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="relative bg-[var(--bg-muted)] border border-[var(--border-strong)] hover:border-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/10 text-[var(--text-muted)] hover:text-[var(--brand-primary-soft)] text-sm md:text-base font-medium pl-4 pr-16 py-3.5 rounded-2xl transition-all text-left leading-relaxed disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {q}
+                    <span className="absolute top-2 right-2 text-[10px] font-bold text-[var(--brand-primary)] bg-[var(--bg-elevated)] border border-[var(--brand-primary)]/50 px-2 py-0.5 rounded-md shadow-sm">
+                      복채 한 냥
+                    </span>
                   </button>
                 ))}
               </div>
@@ -187,7 +217,7 @@ export default function ResultScreen({
               </div>
 
               {/* 👇 새로 생성된 버튼들이 결과창 맨 밑에 뜹니다! 👇 */}
-              <div className="mt-6 pt-4 border-t border-[var(--brand-primary)]/20">
+              {suggestedQuestions.length > 0 && <div className="mt-6 pt-4 border-t border-[var(--brand-primary)]/20">
                 <p className="text-[var(--brand-primary-soft)] text-sm font-bold mb-3 flex items-center gap-2">
                   ✨ 다음은 무엇이 궁금하신가요?
                 </p>
@@ -195,23 +225,32 @@ export default function ResultScreen({
                   {suggestedQuestions.map((q, idx) => (
                     <button
                       key={idx}
-                      onClick={() => onAskFollowUp(q)}
-                      className="bg-[var(--bg-muted)] border border-[var(--border-strong)] hover:border-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/10 text-[var(--text-muted)] hover:text-[var(--brand-primary-soft)] text-sm md:text-base font-medium px-4 py-3.5 rounded-2xl transition-all text-left leading-relaxed"
+                      onClick={() => {
+                        if (isAnyActionLoading || isFollowUpLoading) return;
+                        onAskFollowUp(q);
+                      }}
+                      disabled={isAnyActionLoading || isFollowUpLoading}
+                      className="relative bg-[var(--bg-muted)] border border-[var(--border-strong)] hover:border-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/10 text-[var(--text-muted)] hover:text-[var(--brand-primary-soft)] text-sm md:text-base font-medium pl-4 pr-16 py-3.5 rounded-2xl transition-all text-left leading-relaxed disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {q}
+                      <span className="absolute top-2 right-2 text-[10px] font-bold text-[var(--brand-primary)] bg-[var(--bg-elevated)] border border-[var(--brand-primary)]/50 px-2 py-0.5 rounded-md shadow-sm">
+                        복채 한 냥
+                      </span>
                     </button>
                   ))}
                 </div>
-              </div>
+              </div>}
             </div>
           )}
         </div>
         {/* --- 꼬리질문 UI 끝 --- */}
 
-        <div className="bg-[var(--bg-base)]/80 rounded-xl p-3 border border-[var(--border-default)] flex items-center justify-between text-xs text-[var(--text-muted)]">
-          <span>✨ 내일 밤 12시 무료 사주 1회 갱신</span>
+        {!hanok && <div className="bg-[var(--bg-base)]/80 rounded-xl p-3 border border-[var(--border-default)] flex items-center justify-between text-xs text-[var(--text-muted)]">
+          {/* 실제 정책: 매일 00:00(KST) 기준으로 초기화됨(getKSTDayBounds). "내일 밤 12시"는 실제보다
+              최대 하루 더 기다려야 하는 것처럼 보이는 잘못된 문구였어서, 실제 정책 그대로 표기한다. */}
+          <span>✨ 매일 자정(00:00) 무료 사주 1회 갱신</span>
           <span className="text-[var(--brand-primary)] font-bold flex items-center gap-1"><CheckCircle2 size={12} /> 출석 완료</span>
-        </div>
+        </div>}
       </div>
       {/* 📝 명식 확인/수정 아코디언 (접이식) */}
       <div className="bg-[var(--bg-surface)]/80 border border-[var(--border-default)] rounded-2xl overflow-hidden shadow-lg mt-4">
@@ -234,7 +273,7 @@ export default function ResultScreen({
           <div className="p-6 border-t border-[var(--border-default)] bg-[var(--bg-surface)]/90 space-y-6 animate-in slide-in-from-top-2">
 
             {/* ✨ 내 명식 자동 입력 버튼 */}
-            {user && (
+            {!!user && (
               <button
                 type="button"
                 onClick={onFetchMySavedInfo}
