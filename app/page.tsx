@@ -44,16 +44,26 @@ const PARTNER_INFO_STORAGE_KEY = "saved_partner_info";
 const SPLASH_DISMISSED_KEY = "todaysaju_splash_dismissed";
 const AFTER_OAUTH_KEY = "todaysaju_after_oauth";
 const CONSULT_RETURN_KEY = "todaysaju_consult_return";
+const GUEST_PROOF_KEY = "todaysaju_free_visit";
+const RETURN_TTL = 30*60*1000;
+type GuestReading = {
+  text:string; chart:ReadingChart|null; questions:string[]; reportId:string|null;
+  info: {name:string;birth:string;hour:string;min:string;gender:string;calendarType:string;isTimeKnown:boolean;maritalStatus:string;hasChildren:string};
+  day:string;
+};
 type ConsultationDraft = {
   work?: Work;
   reading: Reading; topic: number; question: string; savedAt: number;
-  followUp?: { owner: string; reportId: string; question: string };
+  guestReading?:GuestReading;
+  followUp?:string;
+  resumeResult?:boolean;
 };
 // 이용권이 부족해서 결제 화면으로 이동했다가 (특히 모바일 리디렉션 결제 후) 돌아왔을 때
 // 원래 보고 있던 결과 화면과 하려던 질문을 복원하기 위한 스냅샷 키.
 const PENDING_RESULT_SNAPSHOT_KEY = "todaysaju_pending_result_snapshot";
 
 type PendingResultSnapshot = {
+  free?: boolean;
   chart?: ReadingChart | null;
   consultation?: ConsultationDraft;
   sajuResultText: string;
@@ -156,7 +166,7 @@ async function loadArtLibrary() {
 }
 
 type SajuWebhookResult =
-  | { ok: true; data: { result_text: string; artwork?: boolean; standardTicket?: number; premiumTicket?: number } }
+  | { ok: true; data: { result_text: string; artwork?: boolean; guestProof?:string; standardTicket?: number; premiumTicket?: number } }
   | { ok: false; status: number; error: string };
 
 // n8n 웹훅을 브라우저에서 직접 호출하지 않고, 로그인 세션 + 무료/티켓 사용량 검증을 거치는 서버 API를 통해서만 호출합니다.
@@ -245,6 +255,9 @@ export default function TodaySajuLanding() {
   const [loadingText, setLoadingText] = useState("명식(命式)을 세우고 타고난 기운의 흐름을 짚어보고 있습니다.\n(예상 소요 시간: 1~2분)");
   const [sajuResultText, setSajuResultText] = useState("");
   const [resultChart, setResultChart] = useState<ReadingChart | null>(null);
+  const [freeResult,setFreeResult] = useState(false);
+  const continuedReading=useRef<{member:string;report:GuestReading}|null>(null);
+  const currentAccount=useRef<string|null>(null);
   // 결과 공유 시 실제 풀이 내용이 보이는 /report/[id] 링크를 만들기 위해, 방금 저장한 saju_history 행의 id를 들고 있는다.
   const [resultHistoryId, setResultHistoryId] = useState<string | null>(null);
   // 꼬리질문이 이전 꼬리질문의 답변을 전혀 모른 채(메인 결과만 보고) 생성되던 문제를 줄이기 위해,
@@ -300,7 +313,8 @@ const [selectedQuestion, setSelectedQuestion] = useState("");
 const [followUpResult, setFollowUpResult] = useState("");
 const [isFollowUpLoading, setIsFollowUpLoading] = useState(false);
 const [suggestedQuestions, setSuggestedQuestions] = useState<string[]>([]);
-const displayReading = (text: string, result?: SajuResult, options?: { yearly?: boolean; artwork?: boolean; category?: string }) => {
+const displayReading = (text: string, result?: SajuResult, options?: { yearly?: boolean; artwork?: boolean; category?: string;free?:boolean }) => {
+  setFreeResult(options?.free===true);
   setResultChart(result ? {
     ...readingChart(result, userInfo.isTimeKnown && userInfo.hour !== "99", options?.yearly, work, options?.artwork === true),
     wish: options?.artwork ? wishForReading(options.category ?? "", questionDraft, work) : undefined,
@@ -495,7 +509,7 @@ const [passwordInput, setPasswordInput] = useState("");
       .eq("id", userId)
       .single();
 
-    if (data) {
+    if (data && userId===currentAccount.current) {
       setStandardTicket(data.standard_ticket ?? 0);
       setPremiumTicket(data.premium_ticket ?? 0);
     }
@@ -503,15 +517,36 @@ const [passwordInput, setPasswordInput] = useState("");
 
   const syncDailyFreeStatus = async (userId: string) => {
     const used = await hasTodayFreeSajuInDB(userId);
-    setHasUsedDailyFree(used);
+    if (userId!==currentAccount.current) return;
+    setHasUsedDailyFree(used || (continuedReading.current?.member===userId && continuedReading.current.report.day===getKSTDayBounds().kstDateStr));
     if (used) {
       safeSetItem(`free_saju_${userId}`, getKSTDayBounds().kstDateStr);
     }
   };
 
   // Re-reading today's existing report never calls the AI or starts a purchase.
-  const reopenToday = async (resume?: ConsultationDraft["followUp"]) => {
+  function restoreFree(report:GuestReading,question?:string) {
+    setSajuResultText(report.text);
+    setResultChart(report.chart);
+    setResultHistoryId(report.reportId);
+    setSuggestedQuestions(report.questions);
+    setFollowUpHistory([]);
+    setSelectedQuestion(question??"");
+    setFollowUpResult("");
+    setShowResultForm(false);
+    setFreeResult(true);
+    setReading("daily");
+    setStep("result");
+    if(question)setPendingPayment({type:"followup",title:"추가 질문",payload:question});
+  }
+  const reopenToday = async () => {
     if (isAnyActionLoading || !user?.id) return;
+    const prior=continuedReading.current;
+    if(prior && prior.member===user.id && prior.report.day===getKSTDayBounds().kstDateStr){
+      setUserInfo(prior.report.info);
+      restoreFree(prior.report);
+      return;
+    }
     const { start, end } = getKSTDayBounds();
     setLoadingAction("history");
     try {
@@ -519,15 +554,15 @@ const [passwordInput, setPasswordInput] = useState("");
         .select("id, title, type, content")
         .eq("user_id", user.id)
         .or(`type.eq.${FREE_SAJU_TYPE},title.eq.${FREE_SAJU_TITLE}`);
-      const query = resume ? history.eq("id", resume.reportId) : history.gte("created_at", start).lte("created_at", end);
+      const query = history.gte("created_at", start).lte("created_at", end);
       const { data, error } = await query.order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (error) throw error;
       if (!data?.content) {
-        if (!resume) setHasUsedDailyFree(false);
+        setHasUsedDailyFree(false);
         showToast("저장된 풀이를 찾지 못했어요. 상담을 다시 선택해 주세요.", "info");
         return;
       }
-      displayReading(data.content);
+      displayReading(data.content,undefined,{free:true});
       setResultHistoryId(data.id);
       setFollowUpHistory([]);
       setFollowUpResult("");
@@ -535,7 +570,6 @@ const [passwordInput, setPasswordInput] = useState("");
       setShowResultForm(false);
       setReading("daily");
       setStep("result");
-      if (resume) setPendingPayment({ type: "followup", title: "추가 질문", payload: resume.question });
     } catch {
       showToast("저장된 풀이를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.", "error");
     } finally {
@@ -629,32 +663,46 @@ useEffect(() => {
 }, [partnerInfo]);
 
 useEffect(() => {
-  // 1. 현재 로그인 상태 확인
-  supabase.auth.getSession().then(({ data: { session } }) => {
-    setUser(session?.user || null);
-    if (session?.user) {
-      fetchMyTickets(session.user.id);
-      syncDailyFreeStatus(session.user.id);
-      syncUserEmail(session.user);
-    }
-  });
-
-  // 2. 로그인/로그아웃 등 상태가 변할 때마다 자동 감지
-  const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-    setUser(session?.user || null);
-    if (session?.user) {
-      fetchMyTickets(session.user.id);
-      syncDailyFreeStatus(session.user.id);
-      syncUserEmail(session.user);
-    } else {
+  // Supabase sends INITIAL_SESSION after it finishes processing an OAuth redirect.
+  const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const id=session?.user.id ?? null;
+    if(currentAccount.current!==id) {
+      currentAccount.current=id;
       setStandardTicket(0);
       setPremiumTicket(0);
       setHasUsedDailyFree(false);
+      continuedReading.current=null;
+    }
+    setUser(session?.user || null);
+    if (session?.user) {
+      // Keep auth operations out of the session callback's lock.
+      setTimeout(()=>{
+        if(currentAccount.current!==session.user.id)return;
+        void fetchMyTickets(session.user.id);
+        void syncDailyFreeStatus(session.user.id);
+        void syncUserEmail(session.user);
+      },0);
+    }
+    if(event==="INITIAL_SESSION" && hanok && (!session?.user || session.user.is_anonymous)
+      && safeSessionGetItem(AFTER_OAUTH_KEY)==="input"){
+      const draft = safeSessionGetJSON<ConsultationDraft|null>(CONSULT_RETURN_KEY,null);
+      safeSessionRemoveItem(AFTER_OAUTH_KEY);
+      safeSessionRemoveItem(CONSULT_RETURN_KEY);
+      if(draft && Date.now()-draft.savedAt<RETURN_TTL){
+        restoreConsultation(draft);
+        if(draft.guestReading) setUserInfo(draft.guestReading.info);
+        if(draft.resumeResult && draft.guestReading){
+          restoreFree(draft.guestReading);
+          setSelectedQuestion(draft.followUp??"");
+          setShowGuestModal(true);
+        }else setStep("consult");
+        showToast("로그인이 완료되지 않았어요. 이어서 다시 로그인해 주세요.","warning");
+      }
     }
   });
 
   return () => subscription.unsubscribe();
-}, []);
+}, [hanok,showToast]);
 
 useEffect(() => {
   if (!user?.id || user.is_anonymous) {
@@ -663,19 +711,38 @@ useEffect(() => {
   }
   if (profileBootstrappedRef.current) return;
   profileBootstrappedRef.current = true;
+  const adminLogin = Number(safeSessionGetItem("saju_admin_google_return"));
+  safeSessionRemoveItem("saju_admin_google_return");
+  if(adminLogin && Date.now()-adminLogin<RETURN_TTL){
+    router.replace("/admin");
+    return;
+  }
 
   const afterOauth = safeSessionGetItem(AFTER_OAUTH_KEY) === "input";
   if (afterOauth) {
     safeSessionRemoveItem(AFTER_OAUTH_KEY);
+    setSplashMode(null);
+    setShowLoginChoiceModal(false);
+    setShowGuestModal(false);
     if (hanok) {
       const draft = safeSessionGetJSON<ConsultationDraft | null>(CONSULT_RETURN_KEY, null);
-      restoreConsultation(draft);
-      if (draft?.followUp && draft.followUp.owner === user.id && Date.now() - draft.savedAt <= 30 * 60 * 1000) {
-        void reopenToday(draft.followUp);
-      }
       safeSessionRemoveItem(CONSULT_RETURN_KEY);
+      const proof=safeSessionGetItem(GUEST_PROOF_KEY);
+      safeSessionRemoveItem(GUEST_PROOF_KEY);
+      if(proof)void trackEvent("guest_returned",{proof});
+      if(draft && Date.now()-draft.savedAt<=RETURN_TTL){
+        restoreConsultation(draft);
+        const report=draft.guestReading;
+        if(report?.text){
+          continuedReading.current={member:user.id,report};
+          if(report.day===getKSTDayBounds().kstDateStr)setHasUsedDailyFree(true);
+          setUserInfo(report.info);
+          if(draft.resumeResult)restoreFree(report,draft.followUp);
+          else setStep("consult");
+          return;
+        }
+      }
     }
-    setSplashMode(null);
     setStep(hanok ? "consult" : "input");
   }
 
@@ -689,7 +756,7 @@ useEffect(() => {
       setStep("input");
     }
   })();
-}, [user, hanok]);
+}, [user, hanok,router]);
 
 useEffect(() => {
   if (step === "analyzing" || step === "result") {
@@ -713,6 +780,7 @@ useEffect(() => {
     return;
   }
   setSajuResultText(snapshot.sajuResultText);
+  setFreeResult(snapshot.free===true);
   setResultChart(snapshot.chart ?? null);
   setSuggestedQuestions(snapshot.suggestedQuestions);
   setResultHistoryId(snapshot.resultHistoryId);
@@ -727,6 +795,11 @@ useEffect(() => {
 // 로그아웃 함수
 const handleLogout = async () => {
   safeSessionRemoveItem(CONSULT_RETURN_KEY);
+  safeSessionRemoveItem(GUEST_PROOF_KEY);
+  safeSessionRemoveItem(AFTER_OAUTH_KEY);
+  safeSessionRemoveItem(PENDING_RESULT_SNAPSHOT_KEY);
+  continuedReading.current=null;
+  setFreeResult(false);
   await supabase.auth.signOut();
   setUser(null);
   setShowHistoryModal(false);
@@ -880,27 +953,39 @@ const fetchMyHistory = async () => {
   }
 };
 
-  // ── 구글 간편 로그인 로직 ──
-  // 게스트(익명) 세션 상태에서 로그인하면 signInWithOAuth 대신 linkIdentity로 "승격"시켜서
-  // 같은 user.id를 유지한다 (그동안 쌓인 무료 사용 이력/입력 정보가 그대로 이어짐).
+  // OAuth may select an existing account with a different user id. Resume only the
+  // current free reading in this tab. Never load another user's records by id.
   const saveLoginDestination = () => {
-    safeSessionSetItem(AFTER_OAUTH_KEY, "input");
+    safeSessionRemoveItem("saju_admin_google_return");
+    if(!safeSessionSetItem(AFTER_OAUTH_KEY, "input")){
+      showToast("상담을 이어가려면 브라우저 저장 기능을 허용해 주세요.","warning");
+      return false;
+    }
     if (hanok) {
       const draft = consultationDraft();
-      if (step === "result" && user?.is_anonymous && resultHistoryId && selectedQuestion && showGuestModal) {
-        draft.followUp = { owner: user.id, reportId: resultHistoryId, question: selectedQuestion };
+      if(user?.is_anonymous && freeResult && sajuResultText){
+        draft.guestReading={text:sajuResultText,questions:suggestedQuestions,chart:resultChart,
+          reportId:resultHistoryId,info:userInfo,day:getKSTDayBounds().kstDateStr};
+        draft.resumeResult=step==="result";
+        if(step==="result" && selectedQuestion && showGuestModal)draft.followUp=selectedQuestion;
       }
-      safeSessionSetJSON(CONSULT_RETURN_KEY, draft);
+      if(!safeSessionSetJSON(CONSULT_RETURN_KEY, draft)){
+        safeSessionRemoveItem(AFTER_OAUTH_KEY);
+        safeSessionRemoveItem(CONSULT_RETURN_KEY);
+        showToast("이 브라우저에서 상담을 임시 저장할 수 없어요. 브라우저 저장 기능을 허용해 주세요.","warning");
+        return false;
+      }
     }
+    return true;
   };
 
   const handleGoogleLogin = async () => {
     if (isAnyActionLoading) return;
     setLoadingAction("google");
-    saveLoginDestination();
     try {
+      if(!saveLoginDestination())return;
       const redirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
-      const { error } = user?.is_anonymous
+      const { error } = !hanok && user?.is_anonymous
         ? await supabase.auth.linkIdentity({ provider: "google", options: { redirectTo } })
         : await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
 
@@ -918,10 +1003,10 @@ const fetchMyHistory = async () => {
   const handleKakaoLogin = async () => {
     if (isAnyActionLoading) return;
     setLoadingAction("kakao");
-    saveLoginDestination();
     try {
+      if(!saveLoginDestination())return;
       const redirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
-      const { error } = user?.is_anonymous
+      const { error } = !hanok && user?.is_anonymous
         ? await supabase.auth.linkIdentity({ provider: "kakao", options: { redirectTo } })
         : await supabase.auth.signInWithOAuth({ provider: "kakao", options: { redirectTo } });
       if (error) {
@@ -952,18 +1037,21 @@ const fetchMyHistory = async () => {
 
     setLoadingAction("email");
     try {
+      if(hanok && !saveLoginDestination())return;
       const { data, error } = await supabase.auth.signInWithPassword({
         email: emailInput.trim(),
         password: passwordInput,
       });
 
       if (error || !data.session) {
+        safeSessionRemoveItem(AFTER_OAUTH_KEY);
+        safeSessionRemoveItem(CONSULT_RETURN_KEY);
         alert("이메일 또는 비밀번호가 일치하지 않습니다.");
         return;
       }
 
       handleCloseEmailLoginModal();
-      setStep(hanok ? "consult" : "input");
+      if(!hanok)setStep("input");
     } finally {
       setLoadingAction(null);
     }
@@ -984,6 +1072,7 @@ const fetchMyHistory = async () => {
     // 하려던 작업과 결과 화면을 복원할 수 있도록 스냅샷을 세션에 남겨둔다. 성공/취소/실패 모두 이걸로 복원한다.
     if (chargeModalIntent) {
       const snapshot: PendingResultSnapshot = {
+        free: freeResult,
         consultation: hanok && step === "input" && reading !== "chart" ? consultationDraft() : undefined,
         sajuResultText,
         chart: resultChart,
@@ -1294,7 +1383,8 @@ const handleUseTicketAndRetry = async () => {
 
     if (webhookResult.ok) {
       const data = webhookResult.data;
-      displayReading(data.result_text, sajuResult, { artwork: data.artwork });
+      displayReading(data.result_text, sajuResult, { artwork: data.artwork,free:!options?.skipFreeLimitCheck });
+      if(data.guestProof)safeSessionSetItem(GUEST_PROOF_KEY,data.guestProof);
 
       setStep("result");
       setHasUsedDailyFree(true);
@@ -1796,6 +1886,17 @@ const handlePremiumClick = async () => {
         {/* 🎬 [씬 4] 오늘의 무료 사주 & 관심분야 꼬리질문 (핵심 도파민 루프) */}
         {step === "result" && (
           <ResultScreen
+            freeConcern={questionDraft}
+            onExplore={freeResult ? (title,question)=>{
+              const index=FORTUNE_MENU_ITEMS.findIndex(item=>item.title===title);
+              if(index<1)return;
+              setTopic(index);
+              setQuestionDraft(question);
+              setReading("theme");
+              setSelectedQuestion("");
+              navigateHouse("consult");
+              window.scrollTo({top:0});
+            } : undefined}
             openArtLibrary={() => setShowArtLibrary(true)}
             chart={resultChart}
             readingTitle={hanok && reading === "newYear" ? NEW_YEAR_TITLE : undefined}

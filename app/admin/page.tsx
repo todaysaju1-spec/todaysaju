@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
+import { safeSessionRemoveItem, safeSessionSetItem } from "@/lib/safe-storage";
 import Overview from "./Overview";
 import { STANDARD_PACKAGES } from "@/lib/ticket-packages";
 import { orderTitle } from "@/lib/payment-order";
@@ -140,6 +141,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     const init = async () => {
+      safeSessionRemoveItem("saju_admin_google_return");
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.access_token) {
         setAuthStatus("unauthenticated");
@@ -157,6 +159,24 @@ export default function AdminDashboard() {
     if (activeTab === "statistics") fetchStatistics();
     if (activeTab === "theme") fetchTenantTheme();
   }, [activeTab, isAuthenticated]);
+
+  const adminGoogleLogin = async () => {
+    if(isLoggingIn)return;
+    setIsLoggingIn(true);
+    setAuthError("");
+    try {
+      safeSessionSetItem("saju_admin_google_return",String(Date.now()));
+      const {error}=await supabase.auth.signInWithOAuth({
+        provider:"google",
+        options:{redirectTo:window.location.origin+"/admin",queryParams:{prompt:"select_account"}},
+      });
+      if(error)throw error;
+    } catch {
+      safeSessionRemoveItem("saju_admin_google_return");
+      setAuthError("Google 로그인에 실패했습니다. 다시 시도해 주세요.");
+      setIsLoggingIn(false);
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -473,6 +493,9 @@ export default function AdminDashboard() {
             <p className="text-sm text-gray-400 mt-2">관리자 계정으로 로그인해 주세요</p>
           </div>
 
+          <button type="button" disabled={isLoggingIn} onClick={adminGoogleLogin}
+            className="w-full rounded-xl bg-white text-stone-900 font-bold py-3 disabled:opacity-60">Google로 로그인</button>
+          <div className="my-5 text-center text-sm text-stone-300">또는 이메일로 로그인</div>
           <form onSubmit={handleLogin} className="space-y-4">
             <input
               type="email"
@@ -719,7 +742,7 @@ export default function AdminDashboard() {
                   <div className="bg-[#130b24] border border-[#624b35] p-5 rounded-xl hover:border-[#FACC15]/30 transition-colors">
                     <div className="flex items-center gap-2 mb-2">
                       <Percent size={15} className="text-gray-400" />
-                      <p className="text-xs text-gray-400">전환율</p>
+                      <p className="text-xs text-gray-400">전체 회원 중 결제자 비율</p>
                     </div>
                     <p className="text-2xl font-black text-white">{stats.conversionRate.toFixed(1)}<span className="text-sm font-bold text-[#FACC15] ml-0.5">%</span></p>
                     <p className="text-[10px] text-gray-500 mt-1">{stats.uniquePayingUsers}명 / {stats.totalUsers}명</p>

@@ -44,6 +44,15 @@ html[data-hanok] .hk-install > div {background:var(--bg-elevated)}
 .bokchae-count {font-size:18px;letter-spacing:.02em}
 .bokchae-count span {color:#ffcf71}
 .bokchae-grid button>span {font-size:12px;color:#e0cdb4}
+.bokchae-grid button>.bokchae-pick {position:absolute;left:6px;top:-8px;padding:2px 8px;background:#ffd996;color:#472409;border:1px solid #ffebc7;border-radius:4px;font-weight:750;box-shadow:0 2px 6px #17080055;line-height:1.35}
+.bokchae-grid {row-gap:17px}
+.hk-paper .hk-next {margin:22px 0;border-block:1px solid #bb9365;padding:18px 0;color:#493123}
+.hk-next small {color:#854324;font-size:14px;font-weight:700;display:flex;align-items:center;gap:7px}
+.hk-next h3 {font:700 clamp(19px,2vw,23px)/1.55 var(--font-heading);letter-spacing:-.04em;margin:8px 0}
+.hk-next p {font-size:15px;line-height:1.7}
+.hk-next blockquote {border-left:2px solid #bf925a;margin:12px 0;padding:1px 12px;font:500 15px/1.7 var(--font-heading);color:#68462e}
+.hk-next button {margin-top:15px;min-height:50px;border-radius:7px;background:linear-gradient(120deg,#643318,#8f4c20);color:#fff2d9;font-weight:700;line-height:1.5;padding:10px;width:100%}
+.hk-next .hk-next-note {font-size:13px;margin-top:7px;text-align:center;color:#704933}
 .bokchae-grid b {font-size:17px;color:#fdda9e;margin-top:3px}
 .bokchae-grid em {font-size:12px;color:#ffe2a9;background:#65321d;padding:2px 8px;border-radius:4px;font-style:normal;margin-top:3px}
 @media(min-width:440px) {

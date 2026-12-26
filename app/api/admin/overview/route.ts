@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminRequest } from "@/lib/admin-auth";
 import { createSupabaseAdmin } from "@/lib/supabase-admin";
 import { NEW_YEAR_TITLE } from "@/lib/new-year-reading";
+import { conversions, groupUsage } from "@/lib/consultation-metrics";
 
 export async function GET(req: NextRequest) {
   const auth = await verifyAdminRequest(req);
@@ -13,6 +14,23 @@ export async function GET(req: NextRequest) {
   const midnight = new Date(now.getTime() + 9*3600000).toISOString().slice(0,10);
   const start = new Date(Date.parse(midnight+"T00:00:00+09:00") - (days-1)*86400000).toISOString();
   const db = createSupabaseAdmin();
+  const buyers:{user_id:string;created_at:string}[]=[];
+  async function records<T>(table:string, fields:string, key:string, value:string) {
+    const rows:T[]=[];
+    for(let offset=0;;offset+=500){
+      const {data,error}=await db.from(table).select(fields).gte("created_at",start).lte("created_at",end)
+        .eq(key,value).order("id").range(offset,offset+499);
+      if(error || !data) throw new Error(table);
+      rows.push(...(data as unknown as T[]));
+      if(data.length<500) return rows;
+    }
+  }
+  async function costSummary() {
+    try{
+      const calls=await records<{metadata:Parameters<typeof groupUsage>[0][number]}>("analytics_events","metadata","event_name","ai_usage_v1");
+      return groupUsage(calls.map(r=>r.metadata));
+    }catch{return null;}
+  }
   async function count(table:string, filters: Record<string,string|boolean> = {}, date = "created_at") {
     let q = db.from(table).select("*",{count:"exact",head:true}).gte(date,start).lte(date,end);
     for (const [field,value] of Object.entries(filters)) q=q.eq(field,value);
@@ -23,11 +41,12 @@ export async function GET(req: NextRequest) {
   async function payments() {
     let revenue=0, orders=0, standard=0, premium=0;
     for(let offset=0;; offset+=500) {
-      const {data,error}=await db.from("payment_logs").select("amount_krw,ticket_type,ticket_count")
+      const {data,error}=await db.from("payment_logs").select("amount_krw,ticket_type,ticket_count,user_id,created_at")
         .gte("created_at",start).lte("created_at",end).eq("status","PAID").like("order_name","[오늘의사주]%")
         .order("id").range(offset,offset+499);
       if(error || !data) throw new Error("payments");
       for(const row of data) {
+        if(row.user_id)buyers.push({user_id:row.user_id,created_at:row.created_at});
         revenue+=row.amount_krw ?? 0;
         orders++;
         if(row.ticket_type==="premium") premium+=row.ticket_count ?? 0;
@@ -39,13 +58,17 @@ export async function GET(req: NextRequest) {
   try {
     const history=(type:string)=>count("saju_history",{type});
     const events=(event_name:string)=>count("analytics_events",{event_name});
-    const [paid,free,menu,annual,life,daily,follow,art,annualArt,checkout,failed,cancelled] = await Promise.all([
-      payments(),history("free"),history("menu"),count("saju_history",{type:"menu",title:NEW_YEAR_TITLE}),
+    const [paid,freeRows,menu,annual,life,daily,follow,art,annualArt,checkout,failed,cancelled,links,costs] = await Promise.all([
+      payments(),records<{user_id:string;created_at:string}>("saju_history","user_id,created_at","type","free"),history("menu"),count("saju_history",{type:"menu",title:NEW_YEAR_TITLE}),
       history("premium"),history("standard"),history("followup"),
       count("saju_art_library",{},"received_at"),count("saju_art_library",{"selection->>annual":"true"},"received_at"),
       events("charge_modal_opened"),events("payment_failed"),events("payment_cancelled"),
+      records<{user_id:string;metadata:{guest:string}}>("analytics_events","user_id,metadata","event_name","guest_returned"),
+      costSummary(),
     ]);
-    return NextResponse.json({start,end,...paid,free,annual,topics:Math.max(0,menu-annual),life,daily,follow,art,annualArt,checkout,failed,cancelled},
+    const linked=new Map(links.filter(l=>l.user_id && l.metadata?.guest).map(l=>[l.metadata.guest,l.user_id]));
+    const conversion=conversions(freeRows,buyers,linked);
+    return NextResponse.json({start,end,...paid,free:freeRows.length,conversion,costs,annual,topics:Math.max(0,menu-annual),life,daily,follow,art,annualArt,checkout,failed,cancelled},
       {headers:{"Cache-Control":"private, no-store"}});
   } catch {
     return NextResponse.json({error:"집계 자료를 불러올 수 없습니다."},{status:503});

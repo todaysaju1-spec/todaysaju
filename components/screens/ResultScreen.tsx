@@ -8,6 +8,7 @@ import type { ReadingChart } from "@/lib/reading-chart";
 import type { ClientTenantTheme } from "./types";
 import { useHanok } from "@/components/Providers";
 import { useState } from "react";
+import { nextConsultation } from "@/lib/next-consultation";
 
 type UserInfo = {
   name: string;
@@ -32,6 +33,8 @@ type PartnerInfo = {
 };
 
 type ResultScreenProps = {
+  freeConcern?: string;
+  onExplore?: (title: string, question: string) => void;
   openArtLibrary?: () => void;
   chart?: ReadingChart | null;
   readingTitle?: string;
@@ -61,6 +64,8 @@ type ResultScreenProps = {
 
 // 🎬 [씬 4] 오늘의 무료 사주 결과 + 꼬리질문 + 명식 확인/수정 아코디언
 export default function ResultScreen({
+  freeConcern,
+  onExplore,
   openArtLibrary,
   chart,
   readingTitle,
@@ -88,7 +93,7 @@ export default function ResultScreen({
   onFinishEditing,
 }: ResultScreenProps) {
   const hanok = useHanok();
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(followUpResult ? "" : selectedQuestion);
   const handleShare = async () => {
     if (!sajuResultText) return;
     const teaser = extractTeaser(sajuResultText, userInfo.name);
@@ -119,6 +124,7 @@ export default function ResultScreen({
     alert(`${shareText}\n${shareUrl}`);
   };
 
+  const next = hanok && onExplore && !followUpResult ? nextConsultation(sajuResultText, freeConcern) : null;
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-8 duration-700">
 
@@ -151,6 +157,15 @@ export default function ResultScreen({
         <ResultReading text={sajuResultText} chart={hanok ? chart : null} />
         {hanok && chart?.artwork && openArtLibrary && <button type="button" className="hk-library-link" onClick={openArtLibrary}>나의 그림 보관함 <span>다시 보기 ›</span></button>}
 
+        {next && onExplore && <aside className="hk-next">
+          <small><Sparkles size={16}/>오늘의 풀이에서 이어지는 이야기</small>
+          <blockquote>“{next.quote}”</blockquote>
+          <h3>{next.question}</h3>
+          <p>{next.note}</p>
+          <button type="button" disabled={isAnyActionLoading || isFollowUpLoading}
+            onClick={()=>onExplore(next.title,next.question)}>{next.title} 상담 이어가기 · 복채 한 냥 ›</button>
+          <p className="hk-next-note">질문을 바꿀 수 있어요. 복채는 사용을 확인한 뒤에만 차감돼요.</p>
+        </aside>}
         {/* 📤 결과 공유하기 */}
         <button
           onClick={handleShare}

@@ -6,6 +6,8 @@ import { withReadingGuidance } from "@/lib/reading-guidance";
 import { ANNUAL_COOKIE, ART_COOKIE, ART_PATH, ART_TTL_SECONDS, artworkPass, includesArtwork, issueReceipt } from "@/lib/artwork-access";
 import { artKey } from "@/lib/art-library";
 import { ticketCost } from "@/lib/ticket-packages";
+import { categoryOf, measure } from "@/lib/consultation-metrics";
+import { guestProof } from "@/lib/guest-conversion";
 
 const FREE_SAJU_TITLE = "오늘의 무료 사주";
 const FREE_SAJU_TYPE = "free";
@@ -146,17 +148,23 @@ export async function POST(request: NextRequest) {
       }),
     };
 
-    const n8nRes = await fetch(webhookUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(n8nPayload),
-    });
-
-    if (!n8nRes.ok) {
-      return NextResponse.json({ error: "운세 서버 통신이 지연되고 있습니다." }, { status: 502 });
-    }
-
-    const data = await n8nRes.json();
+    let data;
+    try {
+      const n8nRes = await fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(n8nPayload),
+      });
+      if (n8nRes.ok) data = await n8nRes.json();
+    } catch { /* A failed call may still have incurred costs. */ }
+    try {
+      const category = categoryOf(action,useTicket,newYear,body.category);
+      const {error}=await admin.from("analytics_events").insert({
+        event_name:"ai_usage_v1", metadata:measure(category,data?.ai_usage),
+      });
+      if(error) console.error("AI 사용량 집계 오류",error.code);
+    } catch { console.error("AI 사용량 기록 불가"); }
+    if (!data) return NextResponse.json({ error: "운세 서버 통신이 지연되고 있습니다." }, { status: 502 });
     const text = typeof data?.result_text === "string" ? data.result_text.trim() : "";
     const main = text.split(action === "follow_up" ? "||" : "@@@")[0].trim();
     if (!main) {
@@ -203,6 +211,7 @@ export async function POST(request: NextRequest) {
       } catch { /* The browser retains a signed, account-bound copy. */ }
     }
     const response = NextResponse.json({
+      guestProof: user.is_anonymous && !useTicket ? guestProof(user.id) : undefined,
       artwork,
       receipt, archived,
       result_text: needsDailyHeading ? `## 오늘의 한마디\n${text}` : text,

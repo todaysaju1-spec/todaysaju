@@ -25,6 +25,7 @@ export default function BokchaeMenu({balance, shortage, title, selected, onSelec
         const active = selected?.id === pkg.id;
         return <button type="button" key={pkg.id} onClick={()=>onSelect(pkg)} disabled={busy} aria-pressed={active}>
           {active && <i><Check size={14} strokeWidth={3}/></i>}
+          {pkg.id === "bokchae-6" && <span className="bokchae-pick">사주관 추천</span>}
           <div className="bokchae-art" aria-hidden="true" style={{backgroundPosition:`${i%2*100}% ${i>1?100:0}%`}}/>
           <strong>{pkg.label}</strong>
           <div className="bokchae-count">{base}{bonus > 0 && <span> + {bonus}</span>}냥</div>

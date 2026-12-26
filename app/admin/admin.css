@@ -32,6 +32,19 @@
 .ops-row b,.ops-line b,.ops-annual span,.ops a {color:#ffda98}
 .ops-line b {margin-left:6px}
 .ops a {text-decoration:underline}
+.ops-cost {min-width:0}
+.ops {grid-template-columns:minmax(0,1fr)}
+.ops-cost h3 {margin:0}
+.ops-cost label {color:#dac6ae;font-size:14px}
+.ops-cost input {width:85px;padding:6px;border:1px solid #916e46;border-radius:6px;color:#ffe4ad;background:#160f0b}
+.ops-cost b,.ops-cost td:nth-child(3) {color:#ffd995}
+.ops-scroll {overflow:auto;margin:14px 0}
+.ops-scroll table {font-size:14px;white-space:nowrap;width:100%;text-align:right}
+.ops-scroll :is(th,td) {padding:10px 9px;border-bottom:1px solid #493728}
+.ops-scroll th:first-child {text-align:left;padding-left:0}
+.ops-scroll thead {color:#d6ba99}
+.ops-scroll small {display:block;color:#cebcab;font-weight:400;font-size:12px}
+.ops-line {margin-top:12px}
 .ops-annual {border-radius:12px;padding:22px;background:linear-gradient(90deg,#0c131cfa,#0c131c2e),url(/hanok/garden.webp) center 38% / cover;gap:8px}
 .ops-annual b {font-size:21px}
 .ops-annual strong {font-size:26px}

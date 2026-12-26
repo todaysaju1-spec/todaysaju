@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 // 새 유료 분석 서비스를 붙이지 않고, 이미 쓰는 Supabase에 이벤트 이름만 남긴다.
 // metadata에는 이름/생년월일/질문 원문/답변 원문 같은 개인정보·상담 내용을 절대 넣지 않는다.
 export type AnalyticsEventName =
+  | "guest_returned"
   | "free_result_reached"
   | "followup_clicked"
   | "ticket_deduction_confirmed"
