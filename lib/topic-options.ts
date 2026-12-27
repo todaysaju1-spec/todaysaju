@@ -10,7 +10,23 @@ type Options = {
 
 const areas = ["연애", "가족", "인간관계", "직장", "사업", "금전", "학업", "건강"];
 const family = ["부부", "부모님", "자녀", "형제자매", "그 밖의 가족"];
+export const DAILY_TOPIC = "오늘의 사주";
+const dailyPlans: Record<string, [string[], string]> = {
+  "일·사업": [["회의·발표", "면접", "중요한 결정", "계약·협상", "마감", "고객 응대"], "중요한 자리에서 제 의견을 어떻게 전하면 좋을까요?"],
+  "돈·소비": [["큰 지출", "계약", "예산 점검", "장보기", "모임 비용 정산"], "오늘 돈을 쓰기 전에 무엇부터 확인하면 좋을까요?"],
+  "연애": [["첫 만남", "데이트", "먼저 연락하기", "고백", "다툰 뒤 화해"], "오늘 상대에게 어떤 말로 마음을 전하면 좋을까요?"],
+  "가족·친구": [["가족 모임", "친구와 약속", "안부 연락", "부탁하기", "갈등 풀기"], "서운했던 일을 오늘 어떻게 꺼내면 좋을까요?"],
+  "건강·휴식": [["운동", "휴식", "수면 관리", "바쁜 하루", "생활 리듬 회복"], "오늘 무리하지 않으려면 일정을 어떻게 조절하면 좋을까요?"],
+  "공부·시험": [["시험 당일", "자격증 준비", "수업·강의", "과제 마감", "복습"], "오늘 긴장을 덜고 집중하려면 무엇부터 해 볼까요?"],
+  "이동·여행": [["출장", "장거리 이동", "여행 출발", "이사", "낯선 곳 방문"], "오늘 이동 일정에 여유를 두려면 무엇부터 챙겨야 할까요?"],
+};
 const options: Record<string, Options> = {
+  [DAILY_TOPIC]: {
+    legend: "오늘 어떤 하루를 보내시나요?", focus: "오늘의 관심사", detail: "오늘의 일정",
+    choices: Object.keys(dailyPlans),
+    details: ["평소 같은 하루", "중요한 약속", "새로운 도전", "바쁜 하루", "쉬는 날"],
+    guidance: "오늘 하루에 집중한다. 일정이 있으면 그 직전에 해 볼 준비 한 가지와 그 자리에서 쓸 수 있는 말이나 행동을 구체적으로 제시한다. 건강과 관련된 선택은 생활 습관과 휴식만 다룬다.",
+  },
   "상대방 속마음": {
     legend: "그 사람과의 사이", focus: "상대와의 관계", detail: "요즘 분위기",
     choices: ["짝사랑", "썸", "연인", "헤어진 사이", "친구", "직장 동료", "가족"],
@@ -68,6 +84,7 @@ const options: Record<string, Options> = {
 export function topicOptions(category: string, focus = ""): Options | undefined {
   if (!Object.hasOwn(options, category)) return;
   const base = options[category];
+  if (category === DAILY_TOPIC && Object.hasOwn(dailyPlans, focus)) return {...base, details: dailyPlans[focus][0]};
   if (category !== "연애/가족") return base;
   if (focus === "새로운 인연") return { ...base, details: ["만남의 기회", "어울리는 성향", "첫 대화", "관계의 속도"] };
   if (focus === "헤어진 사이") return { ...base, details: ["재회 고민", "다시 연락할지", "마음 정리"] };
@@ -92,6 +109,10 @@ export function choiceLabel(choice: TopicChoice) {
 
 export function topicExample(choice: TopicChoice, fallback: string) {
   const { focus, detail, category } = choice;
+  if (category === DAILY_TOPIC) {
+    if (detail && focus) return "오늘 ‘" + detail + "’에 앞서 무엇을 준비하면 좋을까요?";
+    return Object.hasOwn(dailyPlans, focus) ? dailyPlans[focus][1] : fallback;
+  }
   if (category === "연애/가족") {
     if (focus === "새로운 인연") return "어떤 자리에서 저와 잘 맞는 사람을 만날 수 있을까요?";
     if (focus === "헤어진 사이") return "연락하기 전에 제 마음을 어떻게 정리하면 좋을까요?";

@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { RefreshCw, ChevronRight } from "lucide-react";
 import type { CostRow } from "@/lib/consultation-metrics";
 
-type Metrics = Record<"revenue"|"orders"|"premium"|"standard"|"free"|"annual"|"topics"|"life"|"daily"|"follow"|"art"|"annualArt"|"checkout"|"failed"|"cancelled",number> & {
+type Metrics = Record<"revenue"|"orders"|"premium"|"standard"|"free"|"annual"|"topics"|"life"|"guide"|"daily"|"follow"|"art"|"annualArt"|"checkout"|"failed"|"cancelled",number> & {
   start:string;end:string;conversion:{visitors:number;buyers:number};costs:CostRow[] | null;
 };
 function AiCosts({rows}:{rows:CostRow[]|null}) {
@@ -58,7 +58,7 @@ export default function Overview({openPayments}:{openPayments:()=>void}) {
   const data = state === "error" ? null : state;
   const rows = data ? [
     ["오늘의 사주 · 무료",data.free],["오늘의 사주 · 이용권",data.daily],["2027 신년사주",data.annual],
-    ["주제별 풀이",data.topics],["인생 사주",data.life],["추가 상담",data.follow],
+    ["주제별 풀이",data.topics],["인생 사주",data.life],["인생 종합 대사전",data.guide ?? 0],["추가 상담",data.follow],
   ] as const : [];
   const total=rows.reduce((n,row)=>n+row[1],0);
   return <section className="ops">

@@ -301,10 +301,17 @@ html[data-hanok] .hk-home {overflow-wrap:anywhere;word-break:keep-all}
 .hk-life>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 7px}
 .hk-life select {min-width:0;width:100%;min-height:48px;padding:6px 8px;background:#251912f2;color:#ffefdc;border:1px solid #ccac78a8;border-radius:6px;font:500 16px/1.45 var(--font-heading);letter-spacing:-.04em}
 .hk-life p {color:#ecd4b0;font-size:13px;line-height:1.55;word-break:keep-all}
-.hk-life-includes {margin:0 0 24px;padding:15px 18px;background:#21150ee6;border-block:1px solid #b9946480;color:#f6e5cd;word-break:keep-all}
-.hk-life-includes dt {font:700 18px/1.6 var(--font-heading);color:#ffda96}
-.hk-life-includes dd {font:400 15px/1.7 var(--font-body);margin:3px 0 0}
-.hk-life-includes dd+dt {margin-top:13px}
+.hk-life-plans {display:grid;gap:10px;min-width:0;margin:-8px 0 22px;padding:0;border:0}
+.hk-life-plans label {display:flex;align-items:flex-start;gap:12px;padding:16px;background:#22150ff5;border:1px solid #a77c50;border-radius:7px;color:#f6e5cd;cursor:pointer;word-break:keep-all;transition:background .2s,border-color .2s}
+.hk-life-plans label:has(:checked) {background:linear-gradient(110deg,#512b16,#341d12);border-color:#ffda92;box-shadow:inset 0 0 0 4px #321c11,inset 0 0 0 5px #d4a15677}
+.hk-life-plans label:focus-within {outline:2px solid #ffe3a4;outline-offset:3px}
+.hk-life-plans input {flex:none;width:19px;height:19px;margin-top:5px;accent-color:#edbd79;color-scheme:dark}
+.hk-life-plans label>span {display:flex;flex:1;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.hk-life-plans strong {font:700 18px/1.6 var(--font-heading);color:#ffdf9f}
+.hk-life-plans b {margin-left:auto;color:#ffdf9f;font:700 15px/1.6 var(--font-body)}
+.hk-life-plans span>span {flex-basis:100%;font:400 15px/1.7 var(--font-body)}
+.hk-life-plans p {color:#f4dbb7;font:500 14px/1.6 var(--font-body);word-break:keep-all}
+@media(max-width:400px){.hk-life-plans label{padding:12px;gap:8px}.hk-life-plans strong{font-size:16px}.hk-life-plans b{font-size:14px}}
 .hk-face-choice>div {grid-template-columns:1fr}
 .hk-house .hk-portrait-entry {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 16px;width:100%;min-height:50px;padding:8px 4px;border:1px solid #ad745b;background:linear-gradient(115deg,#54241a,#391912);color:#ffe3bd;border-radius:6px;margin-top:10px;cursor:pointer}
 .hk-portrait-entry span {font:700 17px/1.55 var(--font-heading)}
@@ -328,6 +335,12 @@ html[data-hanok] .hk-home {overflow-wrap:anywhere;word-break:keep-all}
 .hk-dictionary details {border-top:1px solid #b6906177}
 .hk-dictionary b {color:#8d3417}
 .hk-dictionary>div {padding-bottom:6px}
+.hk-dictionary .hk-decade {margin-top:14px}
+.hk-dictionary .hk-decade>summary {color:#803917}
+.hk-dictionary .hk-decade>p {margin-top:0;color:#744c35;font:500 14px/1.7 var(--font-body)}
+.hk-decade details>summary {font-size:16px;letter-spacing:-.035em}
+.hk-decade details[open] {background:#e7bc7830;padding:0 10px 5px}
+.hk-decade details[open]>summary {color:#8c3416;padding-bottom:0}
 @media(max-width:370px){.hk-life>div{grid-template-columns:1fr}}
 .hk-question > div {display:flex;align-items:center;justify-content:space-between;min-height:40px;margin-top:-8px}
 .hk-question button {min-height:40px;padding-inline:8px;color:#ffda9b;font-size:14px;text-decoration:underline;text-underline-offset:4px}
@@ -602,8 +615,53 @@ body:has(.hk-guide[open]) {overflow:hidden}
 @media (min-width:371px) and (max-aspect-ratio: 9/20) {
   .hk-welcome h1 small {display:none}
 }
-.hk-home .animate-orbit {animation:hk-orbit 20s linear infinite}
-@keyframes hk-orbit {to{transform:rotate(360deg)}}
+.hk-house[data-scene=analyzing] {overflow:clip}
+.hk-house[data-scene=analyzing] .hk-desk {margin-block:auto;padding:12px 0 clamp(28px,8svh,96px)}
+.hk-wait {text-align:center;font-family:var(--font-heading);position:relative}
+.hk-lantern {position:relative;margin:0 auto 20px;width:fit-content;transform-origin:50% 0;animation:hk-sway 3.2s ease-in-out infinite alternate}
+.hk-wait::before {content:"";position:absolute;left:50%;bottom:100%;height:100vh;width:1px;background:linear-gradient(to top,#c18444,transparent min(20svh,210px))}
+.hk-tassel {transform-origin:72px 178px;animation:hk-sway 3.2s .48s ease-in-out infinite alternate}
+.hk-petals {position:absolute;inset:-10% 0 8%;overflow:hidden;pointer-events:none}
+.hk-petals i {position:absolute;top:0;left:7%;width:11px;height:7px;border-radius:90% 3% 82% 15%;background:linear-gradient(30deg,#ce6652,#ffe5bf);animation:hk-petal 10s linear infinite;opacity:0}
+.hk-petals i:nth-child(2){left:85%;animation-delay:-6s}
+.hk-petals i:nth-child(3){left:23%;animation-delay:-3s;width:8px}
+.hk-petals i:nth-child(4){left:72%;animation-delay:-9s;animation-duration:12s}
+.hk-petals i:nth-child(5){left:16%;animation-delay:-8s;animation-duration:13s}
+.hk-petals i:nth-child(6){left:80%;animation-delay:-2s;width:7px}
+@keyframes hk-petal {
+  0% {opacity:0;transform:translate(0,0)}
+  14% {opacity:.9}
+  32% {transform:translate(28px,12svh) rotate(115deg) scaleY(.4)}
+  60% {opacity:.83;transform:translate(-18px,24svh) rotate(218deg)}
+  100% {opacity:0;transform:translate(36px,40svh) rotate(340deg) scaleY(.25)}
+}
+.hk-lantern::after {content:"";position:absolute;inset:-40% -110%;z-index:-1;background:radial-gradient(ellipse closest-side,#ffb3448f,#ff8d241f 64%,transparent);animation:hk-ember 3.1s ease-in-out infinite alternate}
+.hk-lantern svg {display:block;height:clamp(160px,31svh,278px);filter:drop-shadow(0 0 10px #ff932945)}
+.hk-scroll {
+  width:min(94%,395px);margin:auto;position:relative;isolation:isolate;color:#47260f;
+  padding:clamp(22px,3.6svh,36px) 16px;box-shadow:0 14px 36px #060200b3,inset 0 0 28px #85400f40;
+  background:linear-gradient(90deg,#b8844c,#f1d29d 4%,transparent 16% 84%,#f1d29d 96%,#b8844c),
+    repeating-linear-gradient(4deg,#b77c3820 0,transparent 1px 4px),linear-gradient(#f5d59e,#fff1ce 40%,#f8e0b5);
+  outline:1px solid #8e531e66;outline-offset:-8px;animation:hk-unroll .95s cubic-bezier(.22,.6,.3,1) both;
+}
+.hk-scroll::before,.hk-scroll::after {
+  content:"";position:absolute;inset:-8px auto -8px -5px;width:12px;border-radius:3px;
+  background:linear-gradient(transparent 5%,#f4c178 5% 6%,transparent 6% 94%,#f4c178 94% 95%,transparent 95%),
+    linear-gradient(90deg,#2f1208,#934c26 34%,#572009 70%,#301009);
+  border:1px solid #af743e;box-shadow:0 3px 5px #2d130860;
+}
+.hk-scroll::after {left:auto;right:-5px}
+.hk-scroll strong {display:inline-flex;align-items:center;gap:.46em;font-size:clamp(21px,5.8vw,28px);letter-spacing:-.06em;font-weight:800}
+.hk-scroll strong span {font:700 .62em/1 var(--font-heading);color:#fff2d8;background:#a13620;padding:.14em;border-radius:3px;transform:rotate(4deg);box-shadow:0 0 0 1px #a13620;outline:1px solid #ffebc9;outline-offset:-1px;animation:hk-stamp .5s 1s both}
+.hk-scroll p {font-size:clamp(16px,4.2vw,19px);margin-top:10px;line-height:1.8;animation:hk-open 1.2s .55s both}
+.hk-wait>p {margin-top:24px;font:500 clamp(14px,3.8vw,16px)/1.8 var(--font-body);color:#fae5c3;text-shadow:0 1px 5px #000}
+@keyframes hk-sway {from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+@keyframes hk-ember {from{opacity:.61;transform:scale(.91)}to{opacity:1;transform:scale(1.09)}}
+@keyframes hk-unroll {from{clip-path:inset(-10% 49%)}to{clip-path:inset(-40% -15%)}}
+@media(max-width:760px) {
+  .hk-house[data-scene=analyzing] .hk-desk {padding-top:clamp(36px,12svh,150px);padding-bottom:5svh}
+  .hk-house[data-scene=analyzing] .hk-scenery::after {background:linear-gradient(#130d0b 5%,transparent 19%,#110c0747 46%,#130a05dd 84%)}
+}
 .hk-home .hk-archive {white-space:pre-wrap;background:#f9eace;color:#382619;line-height:1.95;font-family:var(--font-heading);letter-spacing:-.025em;overflow-wrap:anywhere}
 .hk-home .hk-history {width:min(680px,100%);max-width:none}
 @media (max-width:480px) {

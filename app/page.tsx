@@ -10,16 +10,17 @@ import { safeGetItem, safeGetJSON, safeSetJSON, safeSetItem, safeSessionGetItem,
 import { getPartnerWebhookFields, hasPartnerBirthInput } from "@/lib/partner-saju-payload";
 import { calculateSajuFromUserInfo } from "@/lib/saju-dashboard-utils";
 import { readingChart, type ReadingChart } from "@/lib/reading-chart";
-import { normalizeChoice, topicOptions, type TopicChoice } from "@/lib/topic-options";
+import { DAILY_TOPIC, normalizeChoice, topicOptions, type TopicChoice } from "@/lib/topic-options";
 import { artForReading } from "@/lib/reading-highlights";
 import { portraitFor, wantsPortrait } from "@/lib/portrait";
 import LifeGuide from "@/components/saju/LifeGuide";
+import { lifeOverview } from "@/lib/saju-result-sections";
 import ArtLibrary from "@/components/saju/ArtLibrary";
 import { artKey, artSelection, type ArtReceipt } from "@/lib/art-library";
 import { normalizeWork, type Work } from "@/lib/reading-story";
 import { PREMIUM_MENU_KEY } from "@/lib/saju-dashboard-insights";
 import { NEW_YEAR_MENU, NEW_YEAR_TITLE, newYearChart, newYearReference } from "@/lib/new-year-reading";
-import { packageForShortage, ticketCost, type TicketPackage } from "@/lib/ticket-packages";
+import { packageForShortage, ticketCost, lifePlans, intentCost, type LifePlan, type TicketPackage } from "@/lib/ticket-packages";
 import BokchaeMenu from "@/components/screens/BokchaeMenu";
 import { trackEvent } from "@/lib/analytics";
 import ButtonSpinner from "@/components/ButtonSpinner";
@@ -29,6 +30,7 @@ import LandingHero from "@/components/screens/LandingHero";
 import LoginChoiceModal from "@/components/screens/LoginChoiceModal";
 import SajuInputForm from "@/components/screens/SajuInputForm";
 import AnalyzingScreen from "@/components/screens/AnalyzingScreen";
+import HanokLoading from "@/components/screens/HanokLoading";
 import ResultScreen from "@/components/screens/ResultScreen";
 import FortuneMenuSection from "@/components/screens/FortuneMenuSection";
 import SplashScreen from "@/components/screens/SplashScreen";
@@ -216,14 +218,14 @@ export default function TodaySajuLanding() {
   const [reading, setReading] = useState<Reading>("daily");
   const [topic, setTopic] = useState(4);
   const [questionsByTopic, setQuestionsByTopic] = useState<Record<string, string>>({});
-  const draftKey = reading === "theme" ? String(topic) : reading;
+  const draftKey = reading === "theme" ? String(topic) : reading === "guide" ? "premium" : reading;
   const questionDraft = questionsByTopic[draftKey] ?? "";
   const setQuestionDraft = (value: string, key = draftKey) =>
     setQuestionsByTopic(previous => ({ ...previous, [key]: value }));
   const [showArtLibrary, setShowArtLibrary] = useState(false);
   const [storedWork, setWork] = useState<Work>({});
   const [storedChoice, setChoice] = useState<TopicChoice>();
-  const category = reading === "theme" ? FORTUNE_MENU_ITEMS[topic].title : "";
+  const category = reading === "theme" ? FORTUNE_MENU_ITEMS[topic].title : reading === "daily" ? DAILY_TOPIC : "";
   const choice = normalizeChoice(category, storedChoice);
   const work = topicOptions(category) ? {} : storedWork;
   const readingArt = (result: SajuResult, category = "오늘의 사주") => {
@@ -235,10 +237,10 @@ export default function TodaySajuLanding() {
   const consultation = { reading, topic, work, choice, question: questionDraft };
   function restoreConsultation(draft?: ConsultationDraft | null) {
     if (!draft || Date.now() - draft.savedAt > 30 * 60 * 1000) return;
-    if (["daily", "theme", "premium", "newYear"].includes(draft.reading)) setReading(draft.reading);
+    if (["daily", "theme", "premium", "guide", "newYear"].includes(draft.reading)) setReading(draft.reading);
     if (Number.isInteger(draft.topic) && FORTUNE_MENU_ITEMS[draft.topic]) setTopic(draft.topic);
     if (typeof draft.question === "string") {
-      const key = draft.reading === "theme" ? String(draft.topic) : draft.reading;
+      const key = draft.reading === "theme" ? String(draft.topic) : draft.reading === "guide" ? "premium" : draft.reading;
       setQuestionsByTopic({[key]: draft.question.slice(0, 200)});
     }
     setWork(normalizeWork(draft.work));
@@ -332,11 +334,12 @@ const [selectedQuestion, setSelectedQuestion] = useState("");
 const [followUpResult, setFollowUpResult] = useState("");
 const [isFollowUpLoading, setIsFollowUpLoading] = useState(false);
 const [suggestedQuestions, setSuggestedQuestions] = useState<string[]>([]);
-const displayReading = (text: string, result?: SajuResult, options?: { yearly?: boolean; artwork?: boolean; category?: string;free?:boolean }) => {
+const displayReading = (text: string, result?: SajuResult, options?: { yearly?: boolean; artwork?: boolean; category?: string;free?:boolean; lifePlan?: LifePlan }) => {
   setFreeResult(options?.free===true);
   const chart = result && readingChart(result, userInfo.isTimeKnown && userInfo.hour !== "99", options?.yearly, work, options?.artwork === true);
   setResultChart(chart ? {
     ...chart,
+    lifePlan: options?.lifePlan,
     ...(options?.artwork && artForReading(options.category ?? "오늘의 사주", questionDraft, work, choice)),
     portrait: options?.category === choice.category ? portraitFor(chart, choice) : undefined,
   } : null);
@@ -410,9 +413,9 @@ const [passwordInput, setPasswordInput] = useState("");
   const [showSajuDashboard, setShowSajuDashboard] = useState(false);
   const [dashboardSajuResult, setDashboardSajuResult] = useState<SajuResult | null>(null);
 
-  const pendingCost = ticketCost(pendingPayment?.type === "premium", pendingPayment?.payload?.title === NEW_YEAR_TITLE);
+  const pendingCost = intentCost(pendingPayment?.type, pendingPayment?.payload?.title === NEW_YEAR_TITLE);
   const pendingBalance = standardTicket;
-  const chargeCost = ticketCost(chargeModalIntent?.type === "premium", chargeModalIntent?.payload?.title === NEW_YEAR_TITLE);
+  const chargeCost = intentCost(chargeModalIntent?.type, chargeModalIntent?.payload?.title === NEW_YEAR_TITLE);
   const shortage = chargeModalIntent ? Math.max(0, chargeCost.amount - standardTicket) : 0;
   // (기존 코드) 꼬리질문 상태 아래나 편한 곳에 추가해 주세요!
   const [showResultForm, setShowResultForm] = useState(false); // 👈 결과창 접이식 폼 스위치
@@ -1235,7 +1238,7 @@ const fetchMyHistory = async () => {
 // 다시 "이용권 사용하시겠습니까?" 확인창으로 자연스럽게 이어지게 한다.
 const openChargeModalFor = (intent: { type: string; title?: string; payload?: unknown } | null) => {
   trackEvent("charge_modal_opened", { intent: intent?.type ?? "generic" });
-  const cost = ticketCost(intent?.type === "premium", intent?.title === NEW_YEAR_TITLE);
+  const cost = intentCost(intent?.type, intent?.title === NEW_YEAR_TITLE);
   const needed = Math.max(1, cost.amount - standardTicket);
   setSelectedPackage(packageForShortage(needed));
   setChargeModalIntent(intent);
@@ -1357,7 +1360,7 @@ const handleUseTicketAndRetry = async () => {
     }
 
     setStep("analyzing");
-    setLoadingText("오늘의 기운과 지금 해 볼 수 있는 일을 살펴보고 있어요.");
+    setLoadingText(hanok ? DAILY_TOPIC : "오늘의 기운과 지금 해 볼 수 있는 일을 살펴보고 있어요.");
     // 1. 회원 정보(user_profiles)는 본인 명식일 때만 저장 — 지인 사주 입력값으로 덮어쓰지 않음
     const { data: { session } } = await supabase.auth.getSession();
 
@@ -1386,6 +1389,7 @@ const handleUseTicketAndRetry = async () => {
     // 3. 계산된 만세력 데이터를 서버 API로 전송 (서버가 n8n 호출 + 무료/티켓 사용량을 검증)
     const webhookResult = await callSajuWebhook({
       action: "analyze_saju",
+      topicChoice: hanok ? choice : undefined,
       artSelection: options?.skipFreeLimitCheck ? readingArt(sajuResult) : undefined,
       work: hanok ? work : undefined,
       unknownHour: !userInfo.isTimeKnown || userInfo.hour === "99",
@@ -1531,7 +1535,7 @@ const handleFollowUp = async (question: string) => {
 
       setStep("analyzing");
       const newYear = title === NEW_YEAR_TITLE;
-      setLoadingText(newYear
+      setLoadingText(hanok ? (wantsPortrait(choice) ? "미래의 인연 얼굴" : title) : newYear
         ? `${NEW_YEAR_TITLE}를 펼치고 있어요.\n정미년의 세운과 열두 달의 흐름을 살펴보고 있습니다.`
         : `선택하신 [${title}]의 흐름을 명리학적으로 깊이 짚어보고 있습니다.\n(예상 소요 시간: 1~2분)`);
       // 4. 만세력 데이터 상세 계산 (n8n 전송용)
@@ -1594,7 +1598,7 @@ const handleFollowUp = async (question: string) => {
     }
   };
 
-const handlePremiumClick = async () => {
+const handlePremiumClick = async (plan: LifePlan) => {
   if (isAnyActionLoading) return;
 
   setLoadingAction("premium");
@@ -1609,7 +1613,7 @@ const handlePremiumClick = async () => {
     await syncUserEmail(session.user);
 
     setStep("analyzing");
-    setLoadingText("대운(大運)과 세운(歲運)을 교차하여 심층 마스터플랜을 구성 중입니다.\n운명의 전체 궤도를 분석하는 정밀 작업으로 약 5~9분 정도 소요됩니다.");
+    setLoadingText(hanok ? lifePlans[plan].title : "인생 사주를 풀고 있어요.\n타고난 기질과 인생의 흐름을 살펴봅니다.");
     // 3. 만세력 데이터 계산 (기존 로직 그대로 재사용)
     const yearPrefix = parseInt(userInfo.birth.slice(0, 2)) > 30 ? 1900 : 2000;
     const birthYear = yearPrefix + parseInt(userInfo.birth.slice(0, 2));
@@ -1629,8 +1633,9 @@ const handlePremiumClick = async () => {
 
     // 4. 서버 API로 프리미엄 노드 호출 — 서버가 복채 차감 + n8n 호출을 함께 처리
     const webhookResult = await callSajuWebhook({
-      action: "premium_saju",
-      confirmedCost: ticketCost(true, false).amount,
+      action: plan === "guide" ? "life_guide" : "premium_saju",
+      guideInput: plan === "guide" ? sajuResult.input : undefined,
+      confirmedCost: ticketCost(plan, false).amount,
       artSelection: readingArt(sajuResult, "인생 사주"),
       work: hanok ? work : undefined,
       unknownHour: !userInfo.isTimeKnown || userInfo.hour === "99",
@@ -1644,7 +1649,7 @@ const handlePremiumClick = async () => {
 
     if (webhookResult.ok) {
       const data = webhookResult.data;
-      displayReading(data.result_text, sajuResult, { artwork: data.artwork, category: "인생 사주" });
+      displayReading(data.result_text, sajuResult, { artwork: data.artwork, category: "인생 사주", lifePlan: plan });
       setStep("result");
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if (typeof data.standardTicket === "number") setStandardTicket(data.standardTicket);
@@ -1653,7 +1658,8 @@ const handlePremiumClick = async () => {
       setFollowUpResult("");
       setSelectedQuestion("");
       setShowResultForm(false);
-      saveSajuHistory("premium", "인생 사주", data.result_text).then((id) => setResultHistoryId(id));
+      const title = plan === "guide" ? lifePlans.guide.title : "인생 사주 · 5냥";
+      saveSajuHistory("premium", title, data.result_text).then((id) => setResultHistoryId(id));
     } else {
       alert(webhookResult.error || "서버 통신이 지연되고 있습니다. 다시 시도해주세요.");
       setStep(hanok ? "input" : "result");
@@ -1688,8 +1694,8 @@ const handlePremiumClick = async () => {
       setShowSajuDashboard(false);
       setDashboardSajuResult(null);
 
-      if (action.type === "premium") {
-        await handlePremiumClick();
+      if (action.type === "premium" || action.type === "guide") {
+        await handlePremiumClick(action.type);
       } else if (action.type === "menu") {
         await handleMenuClick(action.payload.title);
       } else if (action.type === "followup") {
@@ -1767,7 +1773,8 @@ const handlePremiumClick = async () => {
     if (!isRealUser) {
       setShowGuestModal(true);
     } else {
-      setPendingPayment({ type: "premium", title: "인생 사주", payload: null });
+      const plan = hanok && reading === "guide" ? "guide" : "premium";
+      setPendingPayment({ type: plan, title: lifePlans[plan].title, payload: null });
     }
   };
 
@@ -1850,6 +1857,7 @@ const handlePremiumClick = async () => {
       case "chart": return handleOpenFreeManseryeok();
       case "newYear": return handleFortuneMenuClick(NEW_YEAR_MENU);
       case "theme": return handleFortuneMenuClick(FORTUNE_MENU_ITEMS[topic]);
+      case "guide":
       case "premium": return handlePremiumMenuClick();
       case "daily": return handleFreeAnalyzeClick();
     }
@@ -1859,7 +1867,8 @@ const handlePremiumClick = async () => {
     newYear: `${NEW_YEAR_TITLE} · 복채 세 냥`,
     daily: hasUsedDailyFree ? "오늘의 사주 새로 풀이 · 복채 한 냥" : "오늘의 사주 무료로 보기",
     theme: wantsPortrait(choice) ? "인연 얼굴과 연애 풀이 · 복채 한 냥" : FORTUNE_MENU_ITEMS[topic].title + " · 복채 한 냥",
-    premium: "인생 사주 · " + ticketCost(true, false).label,
+    premium: lifePlans.premium.title + " · " + ticketCost("premium", false).label,
+    guide: lifePlans.guide.title + " · " + ticketCost("guide", false).label,
     chart: "무료 명식표 펼치기",
   };
   const screen = (
@@ -1891,7 +1900,7 @@ const handlePremiumClick = async () => {
       )}
 
         {/* 🎬 [씬 3] 로딩 애니메이션 */}
-        {step === "analyzing" && (
+        {step === "analyzing" && (hanok ? <HanokLoading title={loadingText} detailed={reading === "premium" || reading === "guide" || reading === "newYear"}/> :
           <AnalyzingScreen
             tenantTheme={tenantTheme}
             loadingText={loadingText}
@@ -1915,7 +1924,7 @@ const handlePremiumClick = async () => {
             } : undefined}
             openArtLibrary={() => setShowArtLibrary(true)}
             chart={resultChart}
-            readingTitle={hanok && reading === "newYear" ? NEW_YEAR_TITLE : resultChart?.artVerse === "인생" ? "인생 사주" : undefined}
+            readingTitle={resultChart?.lifePlan ? lifePlans[resultChart.lifePlan].title : hanok && reading === "newYear" ? NEW_YEAR_TITLE : undefined}
             tenantTheme={tenantTheme}
             user={hanok && !isRealUser ? null : user}
             userInfo={userInfo}
@@ -2283,7 +2292,7 @@ const handlePremiumClick = async () => {
           <div className="bg-[var(--bg-elevated)] border border-[var(--brand-primary)]/50 w-full max-w-sm rounded-3xl p-6 shadow-2xl relative overflow-hidden">
             <div className="text-center space-y-4">
               <div className="text-4xl">
-                {pendingPayment.type === 'premium' ? '👑' : pendingPayment.type === 'menu' ? '🔮' : '💡'}
+                {pendingPayment.type === "guide" ? "📖" : pendingPayment.type === 'premium' ? '👑' : pendingPayment.type === 'menu' ? '🔮' : '💡'}
               </div>
               <div>
                 <h3 className="text-xl font-bold text-[var(--text-body)]">{pendingPayment.title}</h3>
@@ -2408,11 +2417,12 @@ const handlePremiumClick = async () => {
                   <p className="text-xs text-[var(--text-muted)] mb-5">
                     {new Date(selectedHistory.created_at).toLocaleString('ko-KR', { year:'numeric', month:'long', day:'numeric', hour:'2-digit', minute:'2-digit' })}
                   </p>
-                  {hanok && selectedHistory.type === "premium" && <LifeGuide text={selectedHistory.content}/>}
+                  {hanok && selectedHistory.type === "premium" && selectedHistory.title !== "인생 사주 · 5냥" &&
+                    <LifeGuide text={selectedHistory.content} expanded={selectedHistory.title === lifePlans.guide.title}/>}
                   {hanok && selectedHistory.title === "미래의 인연 얼굴 · 연애 풀이" &&
                     <button className="hk-library-link" onClick={() => setShowArtLibrary(true)}>그림 보관함에서 초상화 보기</button>}
                   <div className="hk-archive text-base md:text-lg text-[var(--text-muted)] leading-relaxed tracking-wide whitespace-pre-wrap bg-[var(--bg-base)] p-5 md:p-6 rounded-2xl border border-[var(--border-default)]">
-                    {hanok ? selectedHistory.content?.split("@@@")[0].replaceAll("**", "") : selectedHistory.content}
+                    {hanok ? lifeOverview(selectedHistory.content?.split("@@@")[0] ?? "").replaceAll("**", "") : selectedHistory.content}
                   </div>
                 </div>
               ) : (

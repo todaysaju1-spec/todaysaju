@@ -9,7 +9,7 @@ export const ART_TTL_SECONDS = 24 * 60 * 60;
 // Only a confirmed ticket debit on a main reading unlocks the artwork.
 // A balance of zero is valid when the customer just used their last ticket.
 export function includesArtwork(action: string, balance: number | undefined) {
-  return ["analyze_saju", "menu_click", "premium_saju"].includes(action)
+  return ["analyze_saju", "menu_click", "premium_saju", "life_guide"].includes(action)
     && typeof balance === "number" && Number.isInteger(balance) && balance >= 0;
 }
 

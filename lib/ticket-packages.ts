@@ -27,9 +27,19 @@ export function packageForShortage(needed: number) {
 }
 
 // All consultations debit the same bokchae balance, including older accounts.
-export function ticketCost(life: boolean, annual: boolean) {
-  const amount = life ? 5 : annual ? 3 : 1;
+export const lifePlans = {
+  premium: { title: "인생 사주", amount: 5 },
+  guide: { title: "인생 종합 대사전", amount: 10 },
+} as const;
+export type LifePlan = keyof typeof lifePlans;
+
+export function ticketCost(life: boolean | LifePlan, annual: boolean) {
+  const amount = life ? lifePlans[life === true ? "premium" : life].amount : annual ? 3 : 1;
   return { amount, label: "복채 " + nyang(amount) };
+}
+
+export function intentCost(type?: string, annual = false) {
+  return ticketCost(type === "guide" || type === "premium" ? type : false, annual);
 }
 
 export function getTicketPackageById(id: string): TicketPackage | undefined {

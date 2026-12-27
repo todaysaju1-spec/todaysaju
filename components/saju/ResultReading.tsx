@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Crown } from "lucide-react";
-import { getPremiumCta, splitSajuResultSections } from "@/lib/saju-result-sections";
+import { getPremiumCta, lifeOverview, splitSajuResultSections } from "@/lib/saju-result-sections";
 import type { ReadingChart } from "@/lib/reading-chart";
 import { yearHighlights } from "@/lib/reading-highlights";
 import ReadingOverview from "@/components/saju/ReadingOverview";
@@ -39,9 +39,9 @@ export default function ResultReading({ text, chart }: ResultReadingProps) {
 
 function ReadingSections({ text, chart }: ResultReadingProps) {
   const sections = useMemo(() => {
-    const parts = splitSajuResultSections(text);
+    const parts = splitSajuResultSections(chart?.lifePlan === "guide" ? lifeOverview(text) : text);
     return chart?.year ? parts.sort((a, b) => Number(a.title.includes("월별")) - Number(b.title.includes("월별"))) : parts;
-  }, [text, chart?.year]);
+  }, [text, chart?.year, chart?.lifePlan]);
   const highlights = chart?.year ? yearHighlights(sections) : [];
   const premiumCta = useMemo(() => getPremiumCta(text), [text]);
   // 총운/금전운/연애운처럼 여러 항목이 나오는 결과(특히 프리미엄)는 한 번에 하나만 펼쳐지면
@@ -76,7 +76,7 @@ function ReadingSections({ text, chart }: ResultReadingProps) {
       </button>)}
     </section>}
     {chart?.artwork && chart.portrait && <FuturePortrait portrait={chart.portrait}/>}
-    {chart?.artwork && chart.artVerse === "인생" && <LifeGuide text={text}/>}
+    {chart?.artwork && chart.lifePlan === "guide" && <LifeGuide text={text} expanded/>}
     {chart && <ReadingOverview chart={chart}/>}
     {sections.length === 1 ? (
       <div className="mb-6 space-y-3">

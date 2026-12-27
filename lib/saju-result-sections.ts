@@ -4,6 +4,11 @@ export type ResultSection = {
   body: string;
 };
 
+export const DECADE_HEADING = "## 나의 10년 흐름";
+export function lifeOverview(text: string) {
+  return text.split(DECADE_HEADING)[0].trimEnd();
+}
+
 function cleanTitle(raw: string): string {
   return raw.replace(/[*_#\[\]【】■●◆]/g, "").replace(/[:：]\s*$/, "").trim();
 }

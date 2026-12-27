@@ -2,15 +2,15 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, BookOpen, ChevronRight, CircleHelp, UserRound, Volume2, VolumeX, X } from "lucide-react";
-import { ticketCost, UNIT_PRICE } from "@/lib/ticket-packages";
+import { lifePlans, ticketCost, UNIT_PRICE } from "@/lib/ticket-packages";
 import { NEW_YEAR_MENU, NEW_YEAR_TITLE } from "@/lib/new-year-reading";
 import { choiceLabel, topicOptions, topicExample, type TopicChoice } from "@/lib/topic-options";
 import { wantsPortrait } from "@/lib/portrait";
 import { fields, stages, normalizeWork, workLabel, type Work } from "@/lib/reading-story";
 
 export type Scene = "login" | "consult" | "input" | "analyzing" | "result";
-export type Reading = "daily" | "theme" | "premium" | "chart" | "newYear";
-export const readingNames = { daily: "오늘의 사주", theme: "주제별 풀이", premium: "인생 사주", chart: "무료 명식표", newYear: NEW_YEAR_TITLE };
+export type Reading = "daily" | "theme" | "premium" | "guide" | "chart" | "newYear";
+export const readingNames = { daily: "오늘의 사주", theme: "주제별 풀이", premium: lifePlans.premium.title, guide: lifePlans.guide.title, chart: "무료 명식표", newYear: NEW_YEAR_TITLE };
 const standardPrice = UNIT_PRICE.toLocaleString("ko-KR");
 const examples = [
   "오늘 중요한 결정을 내려도 괜찮을까요?", "그 사람은 저를 어떻게 생각할까요?",
@@ -104,7 +104,7 @@ function NewYearSun() {
   </svg>;
 }
 
-function ReadingEmblem({ id }: { id: Exclude<Reading, "chart" | "newYear"> }) {
+function ReadingEmblem({ id }: { id: Exclude<Reading, "chart" | "newYear" | "guide"> }) {
   return <svg className="hk-emblem" viewBox="0 0 48 36" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round">
     {id === "daily" && <>
       <path d="M15 21a9 9 0 1 1 18 0M24 3v4m-9-2 2 4M8 12l4 2m21-9-2 4m9 3-4 2"/>
@@ -144,6 +144,7 @@ function ChoiceSeal({ animate, dial = false }: { animate: boolean; dial?: boolea
 function Consultation({ reading, choose, themes, topic, selectTopic, choice, setChoice, question, write, work, setWork, navigate, used, member, login, tickets, busy, reopenToday }: Props) {
   // Replay the ornament even on a repeated selection, keeping focus on the same button.
   const [reveal, setReveal] = useState({ group: "", turn: 0 });
+  const life = reading === "premium" || reading === "guide";
   function revealChoice(group: "plan" | "topic") {
     setReveal(previous => ({ group, turn: previous.turn + 1 }));
   }
@@ -151,12 +152,13 @@ function Consultation({ reading, choose, themes, topic, selectTopic, choice, set
   const loveIndex = themes.findIndex(t => t.title === "연애/가족");
   const daily = used ? "저장본 무료" : "하루 1회 무료";
   const example = reading === "newYear" ? "2027년에 새로운 일을 시작하기 좋은 달은 언제일까요?"
-    : reading === "theme" ? topicExample(choice, examples[topic]) : reading === "daily" ? examples[0] : examples[9];
+    : reading === "theme" ? topicExample(choice, examples[topic]) : reading === "daily" ? topicExample(choice, examples[0]) : examples[9];
   const hint = {
     newYear: `${NEW_YEAR_MENU.desc}을 살펴요. 복채 세 냥(3,000원)을 사용해요.`,
     daily: used ? "저장된 풀이는 무료예요. 새로 풀이할 때만 복채 한 냥을 사용해요." : "오늘의 일과 금전, 인연과 대화, 지금 해 볼 한 가지를 짚어요.",
     theme: themes[topic].desc + "에 관해 살펴요. 복채 한 냥(1,000원)을 사용해요.",
-    premium: "복채 다섯 냥(5,000원)으로 아래 두 가지를 함께 받아요.",
+    premium: "받고 싶은 인생 풀이를 하나 골라 주세요.",
+    guide: "받고 싶은 인생 풀이를 하나 골라 주세요.",
     chart: "",
   };
   return <>
@@ -169,10 +171,10 @@ function Consultation({ reading, choose, themes, topic, selectTopic, choice, set
         {reading === "newYear" && <ChoiceSeal key={reveal.turn} animate={reveal.group === "plan"} dial/>}
       </button>
       {(["daily", "theme", "premium"] as const).map((id, i) =>
-        <button key={id} aria-pressed={reading === id} onClick={() => { choose(id); revealChoice("plan"); }}>
+        <button key={id} aria-pressed={reading === id || (id === "premium" && life)} onClick={() => { choose(id === "premium" && life ? reading : id); revealChoice("plan"); }}>
           <ReadingEmblem id={id}/>
-          {reading === id && <ChoiceSeal key={reveal.turn} animate={reveal.group === "plan"} dial/>}
-          <strong>{readingNames[id]}</strong><span>{[daily, "복채 한 냥", ticketCost(true,false).label][i]}</span>
+          {(reading === id || (id === "premium" && life)) && <ChoiceSeal key={reveal.turn} animate={reveal.group === "plan"} dial/>}
+          <strong>{readingNames[id]}</strong><span>{[daily, "복채 한 냥", "복채 5냥 · 10냥"][i]}</span>
         </button>)}
     </div>
     {reading === "theme" && <div className="hk-topics" role="group" aria-label="풀이 주제">
@@ -192,12 +194,22 @@ function Consultation({ reading, choose, themes, topic, selectTopic, choice, set
     <p className="hk-hint" aria-live="polite">
       <span key={reveal.turn} className={reveal.group ? "hk-reveal" : undefined}>{hint[reading]}</span>
     </p>
-    {reading === "premium" && <dl className="hk-life-includes">
-      <dt>인생 사주</dt>
-      <dd>타고난 기질부터 인생의 전환기, 일과 재물, 관계까지 하나의 이야기로 읽어요. 상대 정보를 적으면 궁합도 함께 살펴요.</dd>
-      <dt>인생 종합 대사전</dt>
-      <dd>내 풀이에서 궁금한 대목을 주제나 단어로 찾아보고, 낯선 명리 용어의 뜻과 생활 속 실천법을 확인해요. 마이페이지에서도 다시 볼 수 있어요.</dd>
-    </dl>}
+    {life && <fieldset className="hk-life-plans">
+      <legend className="sr-only">인생 풀이 선택</legend>
+      {(["premium","guide"] as const).map(id => <label key={id}>
+        <input type="radio" name="life-plan" value={id} checked={reading === id}
+          aria-label={lifePlans[id].title + " · " + ticketCost(id,false).label} onChange={() => choose(id)}/>
+        <span>
+          <strong>{lifePlans[id].title}</strong>
+          <b>복채 {lifePlans[id].amount}냥</b>
+          <span>{id === "premium"
+            ? "타고난 기질과 전환기, 직업·재물, 연애·가족, 건강을 종합해 풀어요. 상대 정보를 적으면 궁합도 살펴요."
+            : "인생 사주 전체에 올해부터 10년간의 연도별 흐름과 실천법을 더해요. 내 풀이 검색과 명리 용어 해설도 포함돼요."}</span>
+        </span>
+      </label>)}
+      <p aria-live="polite">{lifePlans[reading].title} 선택 · {ticketCost(reading,false).label}({(lifePlans[reading].amount * UNIT_PRICE).toLocaleString("ko-KR")}원)
+        {reading === "guide" && " · 5냥을 따로 내지 않아요."}</p>
+    </fieldset>}
     {reading === "daily" && used && <button className="hk-gold hk-saved" onClick={reopenToday} disabled={busy}>
       <BookOpen size={20}/>오늘 받은 풀이 다시 읽기 · 무료
     </button>}
@@ -220,7 +232,7 @@ function Consultation({ reading, choose, themes, topic, selectTopic, choice, set
           {options.details.map(name => <option key={name}>{name}</option>)}
         </select>
       </div>
-      <p>고른 내용을 중심으로 풀어드려요. 더 자세한 사연은 아래에 적어 주세요.</p>
+      <p>{reading === "daily" ? used ? "선택한 내용은 새로 풀이할 때만 반영돼요. 저장된 풀이는 바뀌지 않아요." : "고른 일정에 맞춰 오늘 해 볼 일을 짚어요. 비워 두면 하루 전반을 살펴요." : "고른 내용을 중심으로 풀어드려요. 더 자세한 사연은 아래에 적어 주세요."}</p>
     </fieldset> : <fieldset className="hk-life">
       <legend>지금 하는 일과 상황 <span>선택</span></legend>
       <div>
@@ -257,7 +269,7 @@ function Consultation({ reading, choose, themes, topic, selectTopic, choice, set
     {!member && (reading !== "daily" || used)
       ? <button className="hk-gold" onClick={login}>로그인하고 이어가기 <ChevronRight size={19}/></button>
       : <button className="hk-gold" onClick={() => navigate("input")}>
-        {reading === "daily" ? used ? "새로 풀이하기 · 복채 한 냥" : "오늘의 사주 무료로 시작하기" : "사주 정보 입력하기"} <ChevronRight size={19}/>
+        {reading === "daily" ? used ? "새로 풀이하기 · 복채 한 냥" : "오늘의 사주 무료로 시작하기" : life ? lifePlans[reading].title + " 정보 입력하기" : "사주 정보 입력하기"} <ChevronRight size={19}/>
       </button>}
     <div className="hk-links">
       <button onClick={() => { choose("chart"); navigate("input"); }}><BookOpen aria-hidden="true"/> 무료 명식표 보기</button>
@@ -342,7 +354,7 @@ export default function HanokHouse(props: Props) {
           {scene === "input" && <>
             <p className="hk-brow">{wantsPortrait(props.choice) ? "미래의 인연 얼굴 · 연애 풀이" : reading === "theme" ? props.themes[props.topic].title : readingNames[reading]}</p>
             <h1>태어난 날을 알려주세요</h1>
-            {reading === "theme" && choiceLabel(props.choice) && <p className="hk-hint">{choiceLabel(props.choice)}
+            {(reading === "theme" || reading === "daily") && choiceLabel(props.choice) && <p className="hk-hint">{choiceLabel(props.choice)}
               {wantsPortrait(props.choice) && (props.choice.portrait === "f" ? " · 여성 초상" : props.choice.portrait === "m" ? " · 남성 초상" : " · 인물 자동 선택")}
             </p>}
             {reading !== "chart" && workLabel(props.work) && <p className="hk-hint">{workLabel(props.work)}</p>}
@@ -362,7 +374,9 @@ export default function HanokHouse(props: Props) {
         <h3>{NEW_YEAR_TITLE} · 세 냥 (3,000원)</h3>
         <p>열두 달의 흐름과 정미년 특별 그림을 담았어요. 복채가 두 냥 있다면 한 냥만 더 충전하세요.</p>
         <h3>인생 사주 · 다섯 냥 (5,000원)</h3>
-        <p>인생의 흐름을 종합해 풀이해요. 내 풀이를 검색할 수 있는 인생 종합 대사전도 포함돼요. 궁합이 궁금하다면 상대 정보도 함께 입력해 주세요.</p>
+        <p>기질과 전환기, 직업과 재물, 관계와 건강을 종합해 풀이해요. 궁합이 궁금하다면 상대 정보도 함께 입력해 주세요.</p>
+        <h3>인생 종합 대사전 · 열 냥 (10,000원)</h3>
+        <p>인생 사주 전체와 10년간의 연도별 해설, 실천법, 내 풀이 검색과 명리 용어 풀이를 함께 받아요. 인생 사주에서 두 상품 중 하나를 선택하세요.</p>
         <h3>미래의 인연 얼굴 · 한 냥 (1,000원)</h3>
         <p>주제별 풀이에서 ‘미래의 인연 얼굴’을 눌러 보세요. ‘연애/가족’에서 ‘새로운 인연’을 선택해도 같은 연애 풀이와 상상화를 받아요.</p>
         <p>복채로 새 풀이를 받으면 두 폭의 그림을 골라 드려요. 개운화에는 명식에 어울리는 한자와 상담 주제에 맞춘 글귀를, 길상화에는 이번 고민에 담긴 소망을 담아요.</p>

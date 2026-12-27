@@ -5,16 +5,17 @@ import { hasNewYearReport, NEW_YEAR, NEW_YEAR_TITLE } from "@/lib/new-year-readi
 import { withReadingGuidance } from "@/lib/reading-guidance";
 import { ANNUAL_COOKIE, ART_COOKIE, ART_PATH, ART_TTL_SECONDS, artworkPass, includesArtwork, issueReceipt } from "@/lib/artwork-access";
 import { wantsPortrait } from "@/lib/portrait";
-import { normalizeChoice } from "@/lib/topic-options";
+import { DAILY_TOPIC, normalizeChoice } from "@/lib/topic-options";
 import { artKey } from "@/lib/art-library";
 import { ticketCost } from "@/lib/ticket-packages";
+import { attachDecade, lifeDecade } from "@/lib/life-decade";
 import { categoryOf, measure } from "@/lib/consultation-metrics";
 import { guestProof } from "@/lib/guest-conversion";
 
 const FREE_SAJU_TITLE = "오늘의 무료 사주";
 const FREE_SAJU_TYPE = "free";
 
-const VALID_ACTIONS = ["analyze_saju", "follow_up", "menu_click", "premium_saju"] as const;
+const VALID_ACTIONS = ["analyze_saju", "follow_up", "menu_click", "premium_saju", "life_guide"] as const;
 type Action = (typeof VALID_ACTIONS)[number];
 
 function getKSTDayBounds() {
@@ -76,7 +77,8 @@ export async function POST(request: NextRequest) {
 
     const admin = createSupabaseAdmin();
 
-    const useTicket =
+    const guide = action === "life_guide";
+    const useTicket = guide ||
       action === "menu_click" ||
       action === "premium_saju" ||
       action === "follow_up" ||
@@ -120,9 +122,9 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "프로필 조회 중 오류가 발생했습니다." }, { status: 500 });
       }
 
-      const cost = ticketCost(action === "premium_saju", newYear);
+      const cost = ticketCost(guide ? "guide" : action === "premium_saju", newYear);
       ticketAmount = cost.amount;
-      if ((newYear || action === "premium_saju") && body.confirmedCost !== ticketAmount) {
+      if ((newYear || guide || action === "premium_saju") && body.confirmedCost !== ticketAmount) {
         return NextResponse.json({error:"이용권 정보가 변경됐어요. 새로고침 후 사용 수량을 다시 확인해 주세요."},{status:409});
       }
       if ((profile.standard_ticket || 0) < ticketAmount) {
@@ -130,10 +132,19 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const category = action === "menu_click" && typeof body.category === "string" ? body.category : "";
+    let decade = "";
+    if (guide) {
+      try {
+        decade = lifeDecade(body.guideInput, body.unknownHour === true);
+      } catch {
+        return NextResponse.json({error:"10년 흐름을 계산하지 못했어요. 생년월일과 시간을 확인해 주세요. 복채는 차감되지 않았어요."},{status:400});
+      }
+    }
+    const category = action === "analyze_saju" ? DAILY_TOPIC
+      : action === "menu_click" && typeof body.category === "string" ? body.category : "";
     const choice = normalizeChoice(category, body.topicChoice);
     const n8nPayload: Record<string, unknown> = {
-      action,
+      action: guide ? "premium_saju" : action,
       name: body.name,
       sajuData: action === "follow_up" ? body.sajuData
         : withReadingGuidance(body.sajuData, newYear, body.unknownHour === true, body.work, useTicket,
@@ -180,6 +191,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const report = guide ? attachDecade(text, decade) : text;
     let newTicketCount: number | undefined;
     if (useTicket) {
       // 서버가 계산한 장수만큼 잔액이 있을 때만 한 번에 차감한다.
@@ -217,7 +229,7 @@ export async function POST(request: NextRequest) {
       guestProof: user.is_anonymous && !useTicket ? guestProof(user.id) : undefined,
       artwork,
       receipt, archived,
-      result_text: needsDailyHeading ? `## 오늘의 한마디\n${text}` : text,
+      result_text: needsDailyHeading ? `## 오늘의 한마디\n${text}` : report,
       standardTicket: newTicketCount,
     });
     if (artwork) {

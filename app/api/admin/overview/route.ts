@@ -58,9 +58,9 @@ export async function GET(req: NextRequest) {
   try {
     const history=(type:string)=>count("saju_history",{type});
     const events=(event_name:string)=>count("analytics_events",{event_name});
-    const [paid,freeRows,menu,annual,life,daily,follow,art,annualArt,checkout,failed,cancelled,links,costs] = await Promise.all([
+    const [paid,freeRows,menu,annual,allLife,guide,daily,follow,art,annualArt,checkout,failed,cancelled,links,costs] = await Promise.all([
       payments(),records<{user_id:string;created_at:string}>("saju_history","user_id,created_at","type","free"),history("menu"),count("saju_history",{type:"menu",title:NEW_YEAR_TITLE}),
-      history("premium"),history("standard"),history("followup"),
+      history("premium"),count("saju_history",{type:"premium",title:"인생 종합 대사전"}),history("standard"),history("followup"),
       count("saju_art_library",{},"received_at"),count("saju_art_library",{"selection->>annual":"true"},"received_at"),
       events("charge_modal_opened"),events("payment_failed"),events("payment_cancelled"),
       records<{user_id:string;metadata:{guest:string}}>("analytics_events","user_id,metadata","event_name","guest_returned"),
@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
     ]);
     const linked=new Map(links.filter(l=>l.user_id && l.metadata?.guest).map(l=>[l.metadata.guest,l.user_id]));
     const conversion=conversions(freeRows,buyers,linked);
-    return NextResponse.json({start,end,...paid,free:freeRows.length,conversion,costs,annual,topics:Math.max(0,menu-annual),life,daily,follow,art,annualArt,checkout,failed,cancelled},
+    return NextResponse.json({start,end,...paid,free:freeRows.length,conversion,costs,annual,topics:Math.max(0,menu-annual),life:Math.max(0,allLife-guide),guide,daily,follow,art,annualArt,checkout,failed,cancelled},
       {headers:{"Cache-Control":"private, no-store"}});
   } catch {
     return NextResponse.json({error:"집계 자료를 불러올 수 없습니다."},{status:503});

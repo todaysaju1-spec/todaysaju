@@ -26,7 +26,7 @@ export function withReadingGuidance(chart: unknown, newYear: boolean, unknownHou
     if (choiceLabel(choice)) {
       guidance.push("고객이 선택한 상황은 [" + choiceLabel(choice) + "]이다. 이 상황을 첫 답변과 실천 예시에 반영한다.");
     }
-    if (category !== "사업운") guidance.push("직업이나 사업을 임의로 가정하거나 업무 중심의 예시로 바꾸지 않는다.");
+    if (category !== "사업운" && choice.focus !== "일·사업") guidance.push("직업이나 사업을 임의로 가정하거나 업무 중심의 예시로 바꾸지 않는다.");
     if (choice.focus === "새로운 인연") guidance.push("새로운 인연을 만날 구체적인 자리와 첫 대화 예시를 제안한다. 상대의 외모, 성별, 이름, 나이와 만남 시점을 예언하지 않는다. 상상화는 화면에서 별도로 보여준다.");
   }
   if (workLabel(work)) {

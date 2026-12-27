@@ -1,9 +1,10 @@
 // Only the application server supplies usage. Do not store the text, profile or question here.
 export const topicNames = ["상대방 속마음","월별 풀이","연도별 흐름","직업운","금전/재물","삶의 전환점","연애/가족","건강운","인생 흐름","사업운"];
-export const costCategories = ["오늘의 사주 · 무료","오늘의 사주 · 다시 풀기","2027 신년사주","인생 사주","추가 질문",...topicNames,"기타 주제"];
+export const costCategories = ["오늘의 사주 · 무료","오늘의 사주 · 다시 풀기","2027 신년사주","인생 사주","인생 종합 대사전","추가 질문",...topicNames,"기타 주제"];
 export function categoryOf(action:string, paid:boolean, annual:boolean, topic:unknown) {
   if (action==="analyze_saju") return costCategories[paid?1:0];
   if (action==="premium_saju") return "인생 사주";
+  if (action==="life_guide") return "인생 종합 대사전";
   if (action==="follow_up") return "추가 질문";
   if (annual) return "2027 신년사주";
   return typeof topic==="string" && topicNames.includes(topic) ? topic : "기타 주제";
@@ -24,7 +25,7 @@ function rates(model:string, prompt:number, date:Date) {
 export function measure(category:string, raw:unknown, date=new Date()):Meter {
   const items:ApiCall[] = Array.isArray(raw) ? raw : [];
   const meter:Meter = {category,calls:items.length,input:0,output:0,thinking:0,usd:null,models:[]};
-  let complete = items.length >= (category==="인생 사주" ? 5 : 1);
+  let complete = items.length >= (category==="인생 사주" || category==="인생 종합 대사전" ? 5 : 1);
   let usd = 0;
   for (const item of items) {
     const model=typeof item?.model==="string" && /^[\w.-]{1,100}$/.test(item.model) ? item.model : "unknown";

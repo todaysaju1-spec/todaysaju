@@ -66,8 +66,8 @@ export function wishForReading(category: string, question: string, work?: Work):
   if (category === "연애/가족" || /연애|연인|인연|짝사랑|결혼|재회|이별/.test(question)) return "love";
   if (/시험|합격|자격증|입시|학업/.test(question)) return "study";
   if (/건강|회복|체력/.test(question)) return "longlife";
-  if (/저축|재물|지출|금전|생활비/.test(question)) return "wealth";
-  if (/이사(?:를|하|할|가|\s|$)|이직|새로운 시작/.test(question)) return "dawn";
+  if (/저축|재물|지출|금전|생활비|돈·소비/.test(question)) return "wealth";
+  if (/이사(?:를|하|할|가|\s|$)|이직|새로운 시작|이동·여행/.test(question)) return "dawn";
   if (/평안|마음의 평화|액막이/.test(question)) return "peace";
   if (/창업|사업|고객|매출|승진|직장|직업|진로/.test(question)) return "success";
   if (category.includes("신년") || category === "연도별 흐름") return "dawn";
