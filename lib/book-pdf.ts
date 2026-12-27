@@ -3,7 +3,8 @@ import { PDFDocument, PDFPage, rgb, pushGraphicsState, popGraphicsState, rectang
 import { type Book, paintings, colors, elements, elementIndex, yearCue } from "./life-book";
 import { terms, subjects } from "./book-terms";
 import { sentences } from "./life-editor";
-import { annual, areaFor, columns, lights, longPeriods, mainPeriod, monthly, periods, signal, type Period, type Signal } from "./cheonun";
+import { annual, areaFor, columns, combinesWorkAndMoney, lights, longPeriods, mainPeriod, monthly, periods, signal, type Period } from "./cheonun";
+import { lanternPaths } from "./lantern";
 
 const W=460,H=682, M=35, right=W-M, bodyW=right-M, bottom=628;
 const ink="#32261f", russet="#893b23", ochre="#885929", green="#336355", faded="#775e47",
@@ -87,45 +88,47 @@ export async function makeBookPdf(book:Book,asset=load) {
   };
   const heading=(s:string)=>{txt(s,M,y+20,23,ink,"left",bodyW);y+=41;};
   const label=(s:string)=>{need(65);txt(s,M,y+15,15.8,russet,"left",bodyW);y+=26;};
-  const field=(key:string,body:string,size=12.5)=>{
+  const field=(key:string,body:string,size=12.5,padding=12)=>{
     const rows=wrap(body,size,bodyW-94),lh=size*1.49;
     if(rows.length>19){label(key);prose(body,size);return;}
-    const height=rows.length*lh+12;
+    const height=rows.length*lh+padding;
     need(height);
     line(y);
     const warm=/해 볼 일|한 달 뒤|전환점|준비할 일|돌아볼 질문/.test(key);
     if(warm)box(M,y+1,bodyW,height-1,"#f6e9d1");
-    txt(key,M+5,y+size+5,11.7,warm?russet:green,"left",78);
-    rows.forEach((s,i)=>txt(s,M+90,y+size+5+lh*i,size,ink));
+    const firstLine=y+size+padding/2-1;
+    txt(key,M+5,firstLine,11.7,warm?russet:green,"left",78);
+    rows.forEach((s,i)=>txt(s,M+90,firstLine+lh*i,size,ink));
     y+=height;
   };
   const rowsOf=(s:string)=>s.replace(/((?:육합 · 함께 맞출 일|충 · 다시 살필 일))\n/g,"$1. ").split(/\n/).filter(Boolean);
-  const noteHeight=(s:string,size:number)=>rowsOf(s).reduce((height,row)=>{
+  const noteHeight=(s:string,size:number,padding=12)=>rowsOf(s).reduce((height,row)=>{
     const [key,...value]=row.split(" · ");
-    if(value.length && key.length<=15)return height+wrap(value.join(" · "),size,bodyW-94).length*size*1.49+12;
+    if(value.length && key.length<=15)return height+wrap(value.join(" · "),size,bodyW-94).length*size*1.49+padding;
     return height+wrap(row,size,bodyW).length*size*1.68+9;
   },0);
-  const notes=(s:string,size=12.5)=>{
+  const notes=(s:string,size=12.5,padding=12)=>{
     for(const row of rowsOf(s)){
       const [key,...value]=row.split(" · ");
-      if(value.length && key.length<=15)field(key,value.join(" · "),size);
+      if(value.length && key.length<=15)field(key,value.join(" · "),size,padding);
       else prose(row,size,faded);
     }
   };
   const toc:Array<[string,number]>=[];
   const chapter=(s:string)=>{toc.push([s,doc.getPageCount()+1]);start(s);};
   const sky=book.sky;
-  const lamp=(item:Signal,x:number,base:number,size=11)=>{
+  const lamp=(item:{level:number},x:number,base:number,size=11)=>{
     const l=lights[item.level];
-    const center={x:x+5,y:H-base+size*.36};
-    page.drawCircle({...center,size:size*.43,color:paint(["#b62b35","#e07713","#e8b026","#81a52b","#058466"][item.level])});
-    page.drawCircle({x:center.x-1.2,y:center.y+1.6,size:1.25,color:paint(paper),opacity:.8});
-    txt(l.name,x+15,base,size,ink);
+    const scale=size*.017;
+    for(const [color,d] of lanternPaths(item.level)){
+      page.drawSvgPath(d,{x,y:H-base+size*1.19,scale,color:paint(color)});
+    }
+    txt(l.name,x+size*1.34,base,size,ink);
   };
   const lanternTable=(rows:Period[],headingText:string)=>{
     if(!sky)return;
     chapter(headingText);heading(headingText);
-    prose("등불은 행동의 속도를 살피는 기준이에요. 재물은 소비 습관, 생활은 일정과 휴식을 뜻해요. 등불로 사건이나 결과를 단정할 수 없어요.",12,faded);
+    prose("종합은 네 분야의 등급을 같은 비중으로 평균 내요. 두 단계의 정중앙은 평에 가깝게 읽어요. 등불은 행동의 속도를 정할 때 참고하세요.",12,faded);
     box(M,y,bodyW,28,night);
     txt(rows[0].unit==="대운"?"대운":"세운",M+8,y+19,11,paper);
     columns.forEach((h,i)=>txt(h,M+115+i*55,y+19,11,paper,"center"));
@@ -139,7 +142,7 @@ export async function makeBookPdf(book:Book,asset=load) {
     }
     y+=16;
     for(let i=4;i>=0;i--){
-      lamp({level:i,title:"",reason:"",tip:""},M+6,y+12);
+      lamp({level:i},M+6,y+12);
       txt(lights[i].action,M+63,y+12,11.4,ink); y+=19;
     }
   };
@@ -177,7 +180,7 @@ export async function makeBookPdf(book:Book,asset=load) {
       y+=25;
       for(const p of periods(sky)){
         line(y);txt(String(p.year),M+7,y+15,10.6,ink);
-        for(let j=0;j<6;j++)lamp(signal(sky,monthly(p.year,startMonth+j)),M+52+j*54,y+15,10);
+        for(let j=0;j<6;j++)lamp(signal(sky,monthly(p.year,startMonth+j)),M+52+j*54,y+13,10);
         y+=18.5;
       }
       y+=13;
@@ -268,7 +271,7 @@ export async function makeBookPdf(book:Book,asset=load) {
       const cue=yearCue(e);
       if(sky){
         const v=signal(sky,annual(Number(e.title.slice(0,4))));
-        const size=11.2,lines=wrap(v.reason,size,bodyW-63);
+        const size=11.2,lines=[...wrap(v.breakdown??"",size,bodyW-63),...wrap(v.reason,size,bodyW-63)];
         const h=lines.length*16+15;
         box(M,y,bodyW,h,"#f4e7ce");lamp(v,M+9,y+19);
         lines.forEach((l,i)=>txt(l,M+56,y+18+i*16,size));
@@ -279,16 +282,23 @@ export async function makeBookPdf(book:Book,asset=load) {
         txt("다시 점검   "+cue.adjust,right-14,y+22,12,paper,"right");
         y+=46;
       }
-      let size=12.5;
-      while(size>10.4 && noteHeight(e.body,size)>bottom-y)size-=.2;
-      notes(e.body,size);
+      let size=12.5,padding=12;
+      while(padding>6 && noteHeight(e.body,11,padding)>bottom-y)padding--;
+      while(size>10.4 && noteHeight(e.body,size,padding)>bottom-y)size-=.2;
+      notes(e.body,size,padding);
     }
   }
   for(const [i,e] of chapters.entries()){
     chapter(e.title);
     if(sky&&main){
-      txt(e.title,M,y+20,21,ink,"left",bodyW-58);
-      lamp(signal(sky,main,areaFor(e.title)),right-45,y+17,12);
+      const both=combinesWorkAndMoney(e.title);
+      txt(e.title,M,y+20,21,ink,"left",bodyW-(both?147:58));
+      if(both){
+        txt("재물",right-138,y+17,11,faded);
+        lamp(signal(sky,main,"재물"),right-112,y+17);
+        txt("일",right-58,y+17,11,faded);
+        lamp(signal(sky,main,"일·사업"),right-42,y+17);
+      }else lamp(signal(sky,main,areaFor(e.title)),right-45,y+17,12);
       y+=41;
     }else heading(e.title);
     const picture=paintings[i];

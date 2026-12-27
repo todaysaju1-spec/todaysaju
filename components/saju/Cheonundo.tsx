@@ -1,16 +1,30 @@
 "use client";
 
 import {useMemo,useState} from "react";
-import {angles,annual,areaFor,areaOf,columns,lights,longPeriods,mainPeriod,monthly,periods,readSky,signal,type Sky,type Period,type Signal} from "@/lib/cheonun";
+import {angles,annual,areaFor,areaOf,columns,combinesWorkAndMoney,lights,longPeriods,mainPeriod,monthly,periods,readSky,signal,type Sky,type Period,type Signal} from "@/lib/cheonun";
+import {glow,lanternPaths} from "@/lib/lantern";
 
-const glow=["#ff7975","#ffad57","#f8d364","#b7da68","#5ce6b3"];
+function Lantern({level,large=false}:{level:number;large?:boolean}){
+  return <svg className="cu-lantern" aria-hidden="true" viewBox="0 0 64 92" style={{color:glow[level]}}>
+    {lanternPaths(level).map(([fill,d],i)=><path key={i} d={d} fill={fill}/>)}
+    {large&&<>
+      <path d="M32 0V8M3 16Q16 19 27 9H37Q48 19 61 16M10 25L13 58M54 25L51 58M19 27L21 60H43L45 27M12 61L21 66H43L52 61" stroke="#ffdaa1" strokeWidth="1" fill="none"/>
+      <path d="M21 56Q32 50 36 36M29 49L27 39M32 45L41 42" stroke="#713527" strokeWidth="1.2" fill="none"/>
+      {[ [36,36],[27,40],[39,43],[25,52] ].map(([x,y],i)=><g key={i} transform={`translate(${x},${y}) scale(${i?0.67:1})`}>
+        {[0,72,144,216,288].map(a=><ellipse key={a} cy="-2.6" rx="1.8" ry="2.45" transform={`rotate(${a})`} fill="#b62b2a"/>)}
+        <circle r="1.3" fill="#ffe4ad"/>
+      </g>)}
+    </>}
+  </svg>;
+}
 export function Lamp({value}:{value:Signal}){
-  return <span className="cu-lamp" data-level={value.level} title={value.reason}><i aria-hidden="true"/>{lights[value.level].name}</span>;
+  return <span className="cu-lamp" data-level={value.level} title={value.reason}><Lantern level={value.level}/>{lights[value.level].name}</span>;
 }
 
 export function SkyBadge({sky,title,period}:{sky?:Sky;title:string;period?:Period}){
-  if(!sky)return null;
+  if(!sky||title.includes("월별 흐름"))return null;
   const area=areaFor(title);
+  if(combinesWorkAndMoney(title))return <span className="cu-double">{(["재물","일·사업"] as const).map(a=><span key={a}>{a} <Lamp value={signal(sky,period??mainPeriod(sky),a)}/></span>)}</span>;
   if(!period&&area==="종합"&&!/총운|황금기|전환|흐름|기질/.test(title))return null;
   return <Lamp value={signal(sky,period??mainPeriod(sky),area==="종합"?areaOf(sky):area)}/>;
 }
@@ -18,7 +32,8 @@ export function SkyBadge({sky,title,period}:{sky?:Sky;title:string;period?:Perio
 function Legend({sky}:{sky:Sky}){
   return <details className="cu-legend">
     <summary>다섯 등불은 어떻게 정하나요?</summary>
-    {lights.map((l,i)=><div key={l.name}><i style={{backgroundColor:glow[i]}}/>{l.name} · {l.action}</div>).reverse()}
+    {lights.map((l,i)=><div key={l.name}><Lantern level={i}/>{l.name} · {l.action}</div>).reverse()}
+    <p>종합은 재물·일과 사업·인연·생활의 다섯 단계 등급을 같은 비중으로 평균 낸 값이에요. 두 단계의 정중앙이면 평에 가까운 쪽을 택해요. 한 해의 종합과 특정 달의 종합은 각각 그 시기의 글자로 따로 살펴요.</p>
     <p>일간 {sky.natal[1][0]}과 시기의 두 글자를 비교해요. {sky.natal[0]?"일간의 강약과 용신 후보, 겉에 드러난 오행의 분포를 참고해요.":"출생 시각 미상으로 시주와 강약·용신 판단을 제외했어요."} 대운의 배경에 분야별 십성과 합·충·형·파·해를 함께 살펴요. 같은 관계는 한 번만 반영해요.</p>
     <p>전통 명리를 바탕으로 오늘의사주가 정한 행동 기준입니다. 월운은 양력 각 달 15일 기준이에요. 재물은 소비 습관, 생활은 일정과 휴식에 관한 제안입니다.</p>
   </details>;
@@ -49,15 +64,10 @@ export function Cheonundo({sky,year,openYear}:{sky:Sky;year?:number;openYear?:(i
     <div className="cu-sky">
       <div className="cu-title"><b>천운도</b><span>天 運 圖</span><em>{caption}</em></div>
       <div className="cu-spot" aria-live="polite">
-        <svg aria-hidden="true" width="50" height="73" viewBox="0 0 50 73" style={{color:glow[value.level]}}>
-          <path stroke="#e8bd73" d="M25 0v11m0 46v14m-3-10-1 9m7-9 1 9"/>
-          <path d="M7 23 Q8 13 25 13T43 23L42 45Q40 55 25 55T8 45Z" fill="currentColor" stroke="#f7d69a"/>
-          <path d="M17 15Q8 34 17 53M33 15Q42 34 33 53M25 15V54M7 24H43M7 44H43" fill="none" stroke="#4e2a18" opacity=".46"/>
-          <path fill="#90562a" stroke="#f4d08b" d="M14 10h22v6H14zM14 52h22v6H14z"/>
-          <ellipse cx="25" cy="34" rx="7" ry="10" fill="#fff6c3" opacity=".68"/>
-        </svg>
+        <Lantern level={value.level} large/>
         <div><small>{period.label} · {value.title}</small><strong style={{color:glow[value.level]}}>{light.name} <span>{light.action}</span></strong></div>
       </div>
+      {value.breakdown&&<div className="cu-breakdown">{value.breakdown.split(" · ").map(item=><span key={item}>{item}</span>)}</div>}
       <p>{value.tip}</p>
       <div className="cu-why">{value.reason}</div>
       {openYear&&row>=0&&<button type="button" className="cu-jump" onClick={()=>openYear(row)}>{period.year}년 상세 풀이로 ›</button>}

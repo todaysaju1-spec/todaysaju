@@ -10,7 +10,7 @@ const phases="목화토금수";
 export const lights=[
   {name:"신중",color:"#a02d2d",action:"잠시 멈추고 조건 확인"},
   {name:"주의",color:"#b45512",action:"범위를 줄여 점검"},
-  {name:"평",color:"#936908",action:"현재 속도 유지"},
+  {name:"평",color:"#936908",action:"균형을 살피며 진행"},
   {name:"길",color:"#517328",action:"한 걸음 더 시도"},
   {name:"대길",color:"#07604a",action:"준비한 일에 집중"},
 ];
@@ -23,7 +23,7 @@ export type Sky={
   reference?:Period;
 };
 export type Period={label:string; pair:string; year:number; unit:"대운"|"세운"|"월운"|"일진"; parent?:string};
-export type Signal={level:number; reason:string; tip:string; title:string};
+export type Signal={level:number; reason:string; tip:string; title:string; breakdown?:string};
 const marker="@@@천운도1:";
 export function stamp(text:string,sky?:Sky) {
   if(!sky)return text;
@@ -104,6 +104,9 @@ export function areaFor(title:string):Area{
   if(/직업|직장|진로|일과|사업|이직|취업|학업|계약|창업|일·|일의|성과|승진|고객|공부|확장/.test(title))return "일·사업";
   return "종합";
 }
+export function combinesWorkAndMoney(title:string){
+  return areaFor(title)==="재물"&&/직업|사업|일과|일·/.test(title);
+}
 export function followSky(parent:Sky|undefined,question:string):Sky|undefined{
   if(!parent)return;
   const area=areaFor(question);
@@ -138,11 +141,45 @@ export function angles(s:Sky):Angle[]{
   return Object.hasOwn(themes,key)?themes[key]:[];
 }
 
-// Five editorial bands, never a probability. Favourable/supporting and
-// excessive elements are provisional; no strength/yongsin vote for missing hours.
+// Equal weight for the displayed areas. Exact half steps stay closer to 평.
+export function overallLevel(levels:readonly number[]){
+  const delta=levels.reduce((sum,n)=>sum+n-2,0)/levels.length;
+  return 2+Math.sign(delta)*Math.ceil(Math.abs(delta)-.5);
+}
+const fields=columns.slice(1);
+const names=["나무","불","흙","쇠","물"];
+const branchContext=["오래 준비한 계획","가까운 관계","일상과 일","가족이나 주변 사람과의 약속"];
+const links:Array<[string[],string,number]>=[
+  [clashes,"충",-2],[unions,"육합",2],[["子卯","寅巳申","丑戌未"],"형",-1],
+  [["子酉","丑辰","寅亥","卯午","巳申","未戌"],"파",-1],[["子未","丑午","寅巳","卯辰","申亥","酉戌"],"해",-1],
+];
+// Match the priority used in the written cycle notes. Do not count a single
+// pair repeatedly under different names, e.g. a clash that also forms a 형.
+function branchLink(s:Sky,branch:string,order:number[]){
+  for(const [pairs,name,weight] of links){
+    const index=order.find(i=>s.natal[i]&&has(s.natal[i][1],branch,pairs));
+    if(index===undefined)continue;
+    const pair=pairs.find(pair=>pair.length===2&&pair.includes(branch)&&pair.includes(s.natal[index][1]));
+    const label=pair?[...pair].map(c=>"자축인묘진사오미신유술해"[branches.indexOf(c)]).join("")+name+"("+pair+")":s.natal[index][1]+"·"+branch+" "+name;
+    const note=weight<0?label+"은 "+branchContext[index]+"에서 조율할 점을 뜻해요":label+"은 "+branchContext[index]+"에서 손발을 맞출 기회예요";
+    return {index,weight,note};
+  }
+}
 export function signal(s:Sky,p:Period,area:Area="종합",angle?:Angle):Signal{
   const self=s.natal[1][0],stem=p.pair[0],branch=p.pair[1];
   const main=dominant[branches.indexOf(branch)],a=god(self,stem),b=god(self,main);
+  if(area==="종합"&&!angle){
+    const parts=fields.map(field=>signal(s,p,field));
+    const level=overallLevel(parts.map(v=>v.level));
+    const breakdown=parts.map(v=>v.title+" "+lights[v.level].name).join(" · ");
+    const link=branchLink(s,branch,[1,2,0,3]);
+    const useful=s.natal[0]&&s.useful.includes(stem);
+    const top=stem+"("+names[ele(stem)]+"·"+a+")";
+    const lower=branch+"("+names[ele(main)]+"·"+b+")";
+    const note=useful?top+"은 균형을 돕는 용신 후보로, ‘"+meaning(a)[0]+"’에 힘을 보태요.":top+"의 주제는 ‘"+meaning(a)[0]+"’이에요.";
+    const reason=note+" "+lower+"의 주제는 ‘"+meaning(b)[0]+"’이에요."+(link?" "+link.note+".":"");
+    return {level,breakdown,title:area,reason,tip:meaning(a)[2]};
+  }
   const target=area==="인연"?1:area==="생활"?0:area==="재물"?3:2;
   const ordered=[...new Set([target,1,2,0,3])].filter(i=>s.natal[i]);
   const cycle=p.unit!=="대운"?s.cycles.find(([y])=>p.year>=y && p.year<y+10)?.[1]:undefined;
@@ -163,19 +200,8 @@ export function signal(s:Sky,p:Period,area:Area="종합",angle?:Angle):Signal{
   const match=angle?.[2]??accents[area];
   const linked=match?[a,b].filter(name=>new RegExp(match).test(name)):[];
   if(linked.length)vote(1,linked[0]+"의 주제인 ‘"+meaning(linked[0])[0]+"’과 맞닿아요");
-  const labels=["시지","일지","월지","연지"];
-  const links:Array<[string[],string,number]>=[
-    [clashes,"충",-2],[unions,"육합",2],[["子卯","寅巳申","丑戌未"],"형",-1],
-    [["子酉","丑辰","寅亥","卯午","巳申","未戌"],"파",-1],[["子未","丑午","寅巳","卯辰","申亥","酉戌"],"해",-1],
-  ];
-  for(const i of ordered){
-    const other=s.natal[i][1];
-    const link=links.find(([pairs])=>has(other,branch,pairs));
-    if(!link)continue;
-    const weight=i===target || area==="종합"?link[2]:Math.sign(link[2]);
-    vote(weight,labels[i]+" "+other+"·"+branch+"의 "+link[1]+(weight>0?"은 함께 맞출 여지예요":" 관계를 살펴 조율해요"));
-    break;
-  }
+  const link=branchLink(s,branch,ordered);
+  if(link)vote(link.index===target?link.weight:Math.sign(link.weight),link.note);
   const personal=s.natal[target]?.[0]??self;
   if(has(personal,stem,["甲己","乙庚","丙辛","丁壬","戊癸"]))vote(1,personal+"·"+stem+" 천간합은 협력의 단서예요");
   else if(has(personal,stem,["甲庚","乙辛","丙壬","丁癸"]))vote(-1,personal+"·"+stem+" 천간충은 다른 의견을 살필 때예요");
@@ -190,7 +216,11 @@ export function signal(s:Sky,p:Period,area:Area="종합",angle?:Angle):Signal{
 }
 export function skyPrompt(s:Sky){
   const p=mainPeriod(s),v=signal(s,p,areaOf(s));
-  const list=s.mode==="annual"||s.mode==="guide"||s.topic==="월별 풀이"||s.topic==="연도별 흐름"?periods(s).map(t=>t.label+" "+lights[signal(s,t,areaOf(s)).level].name).join(", "):"";
-  return "\n[천운도 참고] "+p.label+" "+p.unit+" "+lights[v.level].name+". "+v.reason+" "+list+
-    "\n이 기준과 어긋나지 않게 일상 행동을 풀어 쓴다. 등불을 새로 판정하거나 출력하지 않는다. 길흉은 행동의 속도를 살피는 비유이며 질병, 손실, 수익, 타인의 감정이나 사건을 예측하지 않는다.";
+  const list=s.mode==="annual"||s.mode==="guide"||s.mode==="life"||s.topic==="월별 풀이"||s.topic==="연도별 흐름"?periods(s).map(t=>{
+    const entry=signal(s,t,areaOf(s));
+    return t.label+" "+lights[entry.level].name+(t.unit==="세운"?" "+(entry.breakdown??"")+" "+entry.reason:"");
+  }).join("\n"):"";
+  const detail=angles(s).map(a=>a[0]+" "+lights[signal(s,p,a[1],a).level].name).join(", ");
+  return "\n[천운도 해석 기준] "+p.label+" "+p.unit+" "+v.title+" "+lights[v.level].name+". "+(v.breakdown??"")+" "+v.reason+"\n"+list+detail+
+    "\n종합은 네 분야의 등급을 같은 비중으로 요약한다. 한 글자의 이점이나 충 하나로 전체 시기를 좋거나 나쁘다고 단정하지 않는다. 기회와 조율할 점이 함께 있으면 둘 다 짚고 각 분야와 시기의 차이를 행동으로 설명한다. 등불을 새로 판정하거나 출력하지 않는다. 길흉은 행동의 속도를 살피는 비유이며 질병, 손실, 수익, 타인의 감정이나 사건을 예측하지 않는다.";
 }
