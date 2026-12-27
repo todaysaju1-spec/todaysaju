@@ -1,4 +1,5 @@
 import { splitSajuResultSections, OUTLOOK_HEADING } from "./saju-result-sections";
+import type { ReadingChart } from "./reading-chart";
 
 export const lifeInstructions = [
   "기존 소제목과 출력 구분자를 유지하고 각 장 첫 문장은 한 줄에 담길 구체적인 행동으로 시작한다. 2문장마다 빈 줄을 넣는다.",
@@ -13,12 +14,58 @@ export function sentences(body:string) {
   return body.split(/\n+|(?<=[.!?。])\s+/).map(s=>s.trim()).filter(Boolean);
 }
 
+const titles = ["01. 타고난 기질과 성향", "02. 인생의 황금기", "03. 재물과 직업의 운", "04. 연애와 가족 관계", "05. 생활 리듬과 개운법"];
+
+function chapterIndex(title:string) {
+  if (/건강|개운법|생활 리듬/.test(title)) return 4;
+  if (/연애|가족|애정/.test(title)) return 3;
+  if (/재물|직업/.test(title)) return 2;
+  if (/황금기|전성기/.test(title)) return 1;
+  if (/여는 글|기질|성향/.test(title)) return 0;
+  const number=title.match(/^0?([1-5])[.)]/);
+  return number ? Number(number[1])-1 : -1;
+}
+
+export function completeLifeReading(text:string) {
+  const chapters=splitSajuResultSections(text);
+  return titles.every(title=>chapters.some(c=>c.title===title && c.body.trim()));
+}
+
+// Earlier books with a preamble sometimes saved two routines instead of chapter 4.
+// Reconstruct a labeled exercise from the natal day, without rewriting stored history.
+export function bookChapters(front:string, chart?:ReadingChart|null) {
+  const entries=splitSajuResultSections(front);
+  if (entries.filter(e=>e.title===titles[4]).length<2 || entries.some(e=>chapterIndex(e.title)===3)) return entries;
+  const day=chart?.pillars[1];
+  const actions={
+    목:"같이 시작하고 싶은 일을 꺼낼 때 상대가 편한 속도를 물어보세요.",
+    화:"반가운 마음을 표현한 뒤 상대가 대답할 여백을 남겨 보세요.",
+    토:"늘 맡아 온 가족의 일도 이번에는 둘이 어떻게 나눌지 물어보세요.",
+    금:"고민을 듣고 해결책이 떠오를 때, 조언을 원하는지 먼저 물어보세요.",
+    수:"상대의 말을 오래 듣고 난 뒤 내 바람도 한 문장으로 전해 보세요.",
+  };
+  const intro=day ? "태어난 날의 두 글자 "+day[0].hanja+day[1].hanja+"에서 아래 글자 "+day[1].hanja+"("+day[1].element+")는 가까운 관계를 살피는 자리예요. "+actions[day[1].element] : "가까운 사이일수록 상대가 어떤 도움을 바라는지 먼저 물어보세요.";
+  return titles.map((title,i)=>{
+    const group=entries.filter(e=>chapterIndex(e.title)===i);
+    const body=i===3 ? intro+" 연인이나 가족이 힘든 하루를 이야기하면 “오늘은 그냥 들어 줄까, 같이 방법을 찾아볼까?”라고 건네 보세요. 일주일 후에는 어떤 대화에서 서로의 말을 덜 끊었는지 돌아보세요."
+      : i===4 ? group.reduce((a,b)=>a.length>b.body.length?a:b.body,"") : group.map(e=>e.body).join("\n");
+    return {id:"chapter-"+i,title:i===3?title+" · 명식으로 보는 실천":title,body};
+  }).filter(e=>e.body);
+}
+
 export function editLifeReading(raw:string) {
   const [main,questions]=raw.split("@@@");
-  const body=splitSajuResultSections(main).map(({title,body},i)=>{
-    const heading=i===0 && title==="여는 글"?"01. 타고난 기질과 성향":title;
+  const groups=new Map<string,string[]>();
+  for(const {title,body} of splitSajuResultSections(main)){
+    const heading=titles[chapterIndex(title)]??title;
+    if(!groups.has(heading)) groups.set(heading,[]);
+    if(body.trim()) groups.get(heading)!.push(body);
+  }
+  const body=Array.from(groups).map(([heading,parts])=>{
+    if(!parts.length) return "";
+    const body=parts.join("\n");
     const safe=sentences(body).filter(s=>!clinical.test(s));
-    if (/건강|개운법|휴식/.test(heading) || i===4) {
+    if (heading===titles[4]) {
       // Use a nonclinical exercise instead of inferring physiology from the pillars.
       const routine=safe.filter(s=>/휴식|일정|여유|계획|여백|취미|산책|일기|기록|멈추|쉬어|쉬는|쉴 시간/.test(s)
         && !/섭취|음식|약물|해야만|반드시|확실|증진|건강|몸|치유|운동/.test(s)).slice(0,2);

@@ -9,8 +9,7 @@ import { DAILY_TOPIC, normalizeChoice } from "@/lib/topic-options";
 import { artKey } from "@/lib/art-library";
 import { ticketCost } from "@/lib/ticket-packages";
 import { yearRequest } from "@/lib/guide-letters";
-import { editLifeReading, editOutlook, lifeInstructions } from "@/lib/life-editor";
-import { splitSajuResultSections } from "@/lib/saju-result-sections";
+import { completeLifeReading, editLifeReading, editOutlook, lifeInstructions } from "@/lib/life-editor";
 import { attachDecade, lifeCalendar } from "@/lib/life-decade";
 import { categoryOf, measure } from "@/lib/consultation-metrics";
 import { guestProof } from "@/lib/guest-conversion";
@@ -205,7 +204,7 @@ export async function POST(request: NextRequest) {
 
     const edited = isLife ? editLifeReading(text) : text;
     const comparison = calendar && typeof outlook?.result_text==="string" ? editOutlook(outlook.result_text) : "";
-    if (calendar && (splitSajuResultSections(edited).filter(s=>s.body).length<5 || comparison.length<200)) {
+    if (calendar && (!completeLifeReading(edited) || comparison.length<200)) {
       return NextResponse.json({error:"대사전의 모든 장을 받지 못했어요. 복채는 차감되지 않았어요."},{status:502});
     }
     const report = calendar ? attachDecade(edited, calendar.compose()+"\n\n"+comparison) : edited;

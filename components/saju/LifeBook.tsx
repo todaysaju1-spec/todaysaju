@@ -2,18 +2,18 @@
 
 import { useMemo, useState, useRef } from "react";
 import { DECADE_HEADING, CYCLE_HEADING, OUTLOOK_HEADING, splitSajuResultSections, type ResultSection } from "@/lib/saju-result-sections";
-import { sentences } from "@/lib/life-editor";
+import { bookChapters, sentences } from "@/lib/life-editor";
 import type { ReadingChart } from "@/lib/reading-chart";
 import { terms, subjects } from "./LifeGuide";
 import ReadingOverview from "./ReadingOverview";
 
-function unpack(text:string) {
+function unpack(text:string,chart?:ReadingChart|null) {
   const [front,rest=""]=text.split("@@@")[0].split(DECADE_HEADING);
   const [calendar,extra=""]=rest.split(CYCLE_HEADING);
   const [life,view=""]=extra.split(OUTLOOK_HEADING);
   const [yearNote,...years]=splitSajuResultSections(DECADE_HEADING+calendar);
   const [lifeNote,...cycles]=splitSajuResultSections(CYCLE_HEADING+life);
-  const chapters=splitSajuResultSections(front);
+  const chapters=bookChapters(front,chart);
   const outlook=splitSajuResultSections(view);
   return {years,yearNote,lifeNote,cycles,chapters,outlook};
 }
@@ -47,7 +47,7 @@ function Essays({entries}:{entries:ResultSection[]}) {
 
 const pages=["첫 장","생애","10년","분야별","찾기"];
 export default function LifeBook({text,chart}:{text:string;chart?:ReadingChart|null}) {
-  const {years,yearNote,lifeNote,cycles,chapters,outlook}=useMemo(()=>unpack(text),[text]);
+  const {years,yearNote,lifeNote,cycles,chapters,outlook}=useMemo(()=>unpack(text,chart),[text,chart]);
   const [page,setPage]=useState(0);
   const [selected,select]=useState(0);
   const [cycleId,setCycleId]=useState("");

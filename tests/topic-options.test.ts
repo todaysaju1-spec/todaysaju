@@ -6,7 +6,7 @@ import { withReadingGuidance } from "../lib/reading-guidance";
 import { portraitFor, validPortrait } from "../lib/portrait";
 import { intentCost, packageForShortage, ticketCost } from "../lib/ticket-packages";
 import { attachDecade, lifeDecade } from "../lib/life-decade";
-import { editLifeReading, editOutlook } from "../lib/life-editor";
+import { bookChapters, completeLifeReading, editLifeReading, editOutlook } from "../lib/life-editor";
 import { CYCLE_HEADING, lifeOverview, splitSajuResultSections } from "../lib/saju-result-sections";
 import type { ReadingChart } from "../lib/reading-chart";
 
@@ -95,6 +95,20 @@ test("life guide adds ten KST years before follow-ups and preserves the original
     assert.ok(report.endsWith("@@@질문"));
   }
   assert.throws(()=>lifeDecade({...birth,month:2,day:31},false,start));
+});
+
+test("a separate preamble cannot bump the relationships chapter into health",()=>{
+  const source="여는 문장입니다.\n### 01. 타고난 기질과 성향\n첫 장입니다.\n### 02. 인생의 황금기\n흐름입니다.\n### 03. 재물과 직업의 운\n직업입니다.\n### 04. 연애와 가족 관계\n함께 저녁을 먹어요.\n### 05. 건강과 개운법\n휴식을 계획하세요.";
+  const edited=editLifeReading(source);
+  assert.ok(completeLifeReading(edited));
+  const parts=bookChapters(edited);
+  assert.equal(parts.length,5);
+  assert.match(parts[0].body,/여는 문장.*첫 장/);
+  assert.match(parts[3].body,/저녁/);
+  const broken=edited.replace("## 04. 연애와 가족 관계","## 05. 생활 리듬과 개운법");
+  assert.equal(completeLifeReading(broken),false);
+  assert.match(bookChapters(broken)[3].title,/연애와 가족 관계/);
+  assert.equal(bookChapters(broken).length,5);
 });
 
 test("health predictions stay out of the reading, year comparison and questions",()=>{
