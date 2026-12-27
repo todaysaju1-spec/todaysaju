@@ -10,6 +10,9 @@ import { ReadingPaintings } from "@/components/saju/ReadingLandscape";
 import FuturePortrait from "./FuturePortrait";
 import LifeGuide from "./LifeGuide";
 import LifeBook, { Paragraphs } from "./LifeBook";
+import { SavedSky, SkyBadge } from "./Cheonundo";
+import { readSky, monthly, annual } from "@/lib/cheonun";
+import { NEW_YEAR } from "@/lib/new-year-reading";
 import { OUTLOOK_HEADING } from "@/lib/saju-result-sections";
 
 type ResultReadingProps = {
@@ -17,11 +20,12 @@ type ResultReadingProps = {
   chart?: ReadingChart | null;
 };
 
-function MonthList({ body }: { body: string }) {
+function MonthList({ body,text }: { body: string;text:string }) {
+  const sky=readSky(text);
   const rows = body.trim().split(/\n+/).map(line => line.trim().match(/^(\d{1,2})월\s*[·:：-]\s*(.+)$/));
   if (rows.length !== 12 || rows.some((row, i) => !row || Number(row[1]) !== i + 1)) return body;
   return <ol className="hk-months">
-    {rows.map(row => row && <li key={row[1]}><b>{row[1]}월</b><span>{row[2]}</span></li>)}
+    {rows.map(row => row && <li key={row[1]}><b>{row[1]}월</b><span><SkyBadge sky={sky} title="" period={monthly(NEW_YEAR,Number(row[1]))}/> {row[2]}</span></li>)}
   </ol>;
 }
 
@@ -43,6 +47,7 @@ export default function ResultReading({ text, chart }: ResultReadingProps) {
 }
 
 function ReadingSections({ text, chart }: ResultReadingProps) {
+  const sky=useMemo(()=>readSky(text),[text]);
   const sections = useMemo(() => {
     const parts = splitSajuResultSections(chart?.lifePlan === "guide" ? lifeOverview(text) : text);
     return chart?.year ? parts.sort((a, b) => Number(a.title.includes("월별")) - Number(b.title.includes("월별"))) : parts;
@@ -74,6 +79,7 @@ function ReadingSections({ text, chart }: ResultReadingProps) {
   }
 
   return <>
+    <SavedSky text={text}/>
     {highlights.length > 0 && <section className="hk-glance">
       <h3>올해의 운세 한눈에 보기</h3>
       {highlights.map(({label, line, id}) => <button key={label} type="button" onClick={() => openSection(id)} aria-controls={id}>
@@ -136,7 +142,7 @@ function ReadingSections({ text, chart }: ResultReadingProps) {
               aria-expanded={isOpen}
               className="hk-reading-title w-full flex items-center justify-between gap-3 px-4 py-3 text-left"
             >
-              <span className="text-sm font-bold text-[var(--text-body)]">{section.title}</span>
+              <span className="text-sm font-bold text-[var(--text-body)]">{section.title} <SkyBadge sky={sky} title={section.title} period={/^\d{4}년/.test(section.title)?annual(Number(section.title.slice(0,4))):undefined}/></span>
               <span className="text-xs font-bold text-[var(--brand-primary)]">{isOpen ? "접기 ▲" : "펼치기 ▼"}</span>
             </button>
             {isOpen && (
@@ -144,7 +150,7 @@ function ReadingSections({ text, chart }: ResultReadingProps) {
                 className="px-4 pb-4 text-[var(--text-body)] text-base md:text-lg leading-loose tracking-wide whitespace-pre-wrap border-t border-[var(--border-default)]/60 pt-3"
                 style={{ fontFamily: "var(--font-body)" }}
               >
-                {chart?.year && section.title.includes("월별") ? <MonthList body={section.body}/> : chart?.lifePlan ? <Paragraphs body={section.body}/> : section.body}
+                {chart?.year && section.title.includes("월별") ? <MonthList body={section.body} text={text}/> : chart?.lifePlan ? <Paragraphs body={section.body}/> : section.body}
               </div>
             )}
           </section>

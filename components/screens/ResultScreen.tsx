@@ -4,6 +4,7 @@ import { Sparkles, CheckCircle2, Share2 } from "lucide-react";
 import ButtonSpinner from "@/components/ButtonSpinner";
 import { extractTeaser } from "@/lib/share-teaser";
 import ResultReading from "@/components/saju/ResultReading";
+import { SavedSky } from "@/components/saju/Cheonundo";
 import type { ReadingChart } from "@/lib/reading-chart";
 import type { ClientTenantTheme } from "./types";
 import { useHanok } from "@/components/Providers";
@@ -124,7 +125,7 @@ export default function ResultScreen({
     alert(`${shareText}\n${shareUrl}`);
   };
 
-  const next = hanok && onExplore && !followUpResult ? nextConsultation(sajuResultText, freeConcern) : null;
+  const next = hanok && onExplore && !followUpResult ? nextConsultation(sajuResultText.split("@@@")[0], freeConcern) : null;
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-8 duration-700">
 
@@ -228,8 +229,9 @@ export default function ResultScreen({
           {followUpResult && !isFollowUpLoading && (
             <div className="bg-[var(--bg-base)] border border-[var(--brand-primary)]/40 rounded-xl p-5 shadow-[0_0_15px_rgba(212,175,55,0.1)] animate-in fade-in zoom-in-95">
               <p className="text-xs font-bold text-[var(--brand-primary)] mb-3 pb-2 border-b border-[var(--brand-primary)]/20">💡 {selectedQuestion}</p>
+              <SavedSky text={followUpResult}/>
               <div className="text-[var(--text-muted)] text-base md:text-lg leading-relaxed tracking-wide whitespace-pre-wrap">
-                {followUpResult}
+                {followUpResult.split("@@@")[0]}
               </div>
 
               {hanok && chart?.artwork && <button type="button" className="hk-library-link"

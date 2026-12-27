@@ -1,0 +1,31 @@
+.cu-panel {margin:16px 0 24px;scroll-margin-top:65px;border:1px solid #b99560;border-radius:7px;overflow:hidden;background:#fff7e6;color:#482814;font:500 15px/1.65 var(--font-body);text-align:left;word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.02em}
+.cu-sky {padding:20px 19px 19px;color:#ffefd0;background:linear-gradient(100deg,#101820fa 20%,#101b26dc 65%,#0f1d2e94),url(/book/garden.jpg) 77% 23% /cover;box-shadow:inset 0 0 0 4px #111720,inset 0 0 0 5px #ad8b56aa}
+.cu-title {display:flex;gap:9px;align-items:center;color:#ffdaa0;border-bottom:1px solid #e4b96860;padding-bottom:9px}
+.cu-title b {font:700 23px/1.4 var(--font-heading)}
+.cu-title span {font:500 12px var(--font-heading);letter-spacing:.12em}
+.cu-title em {font:600 13px var(--font-body);margin-left:auto;color:#f2d7ae}
+.cu-spot {display:flex;gap:12px;align-items:center;margin:12px 0}
+.cu-spot svg {flex:none;filter:drop-shadow(0 0 9px currentColor)}
+.cu-spot strong {display:block;font:800 24px/1.5 var(--font-heading)}
+.cu-spot strong span {font:600 14px/1.6 var(--font-body);color:#ffebc6}
+.cu-spot small {font:600 14px/1.5 var(--font-body);color:#f4dcbc}
+.cu-panel .cu-sky p {margin:4px 0 9px;font:650 16px/1.74 var(--font-heading);color:#fff5df}
+.cu-why {font:500 14px/1.6 var(--font-body);color:#e8d5ba}
+.cu-jump {font:600 15px var(--font-body);background:#ffdfa7;color:#39200c;border-radius:4px;margin:12px 0 0;width:100%;padding:12px}
+.cu-panel .cu-table>small {display:block;font:500 13px/1.6 var(--font-body);padding:13px 12px;color:#734928}
+.cu-row {display:flex;align-items:stretch;text-align:center;border-bottom:1px solid #e5ceaa}
+.cu-row:nth-child(2){background:#eedab7}
+.cu-row[data-turn=true] {box-shadow:inset 3px 0 #953c19;background:#f9e7c7}
+.cu-row>b,.cu-row>button {flex:1;display:flex;justify-content:center;align-items:center;min-width:0;font:650 clamp(12px,3.5vw,15px)/1.35 var(--font-body);color:#4f3018;padding:7px 0}
+.cu-row>button {min-height:48px;border-left:1px solid #ebd7b9}
+.cu-choices button {display:flex;align-items:center;justify-content:space-between;padding:10px 16px;width:100%;min-height:46px;color:#522f17;border-bottom:1px solid #dfc396}
+.cu-panel button[aria-pressed=true],.cu-row button:hover,.cu-choices button:hover {box-shadow:inset 0 0 0 2px #844022;background:#f8e0b4}
+.cu-lamp {display:inline-flex;align-items:center;justify-content:center;gap:5px;font:700 13px/1.4 var(--font-body);white-space:nowrap;vertical-align:middle;flex:none;border-radius:4px;padding:3px 6px;background:#fff6e1;color:#482710;letter-spacing:-.04em}
+.cu-lamp[data-level="0"]{--lit:#b42e37}.cu-lamp[data-level="1"]{--lit:#e57816}.cu-lamp[data-level="2"]{--lit:#eabc21}.cu-lamp[data-level="3"]{--lit:#81a624}.cu-lamp[data-level="4"]{--lit:#008766}
+.cu-lamp i {width:13px;height:13px;display:inline-block;border-radius:50%;background:radial-gradient(circle at 34% 30%,#fff9 0,transparent 44%),var(--lit);box-shadow:inset 0 -2px 3px #341b1840,0 0 0 1px #4c280b40}
+.cu-row .cu-lamp {background:none;padding:0}
+.cu-legend {padding:0 14px}
+.cu-legend summary {cursor:pointer;padding:13px 0;font:700 14px/1.55 var(--font-body);color:#773212}
+.cu-legend i {display:inline-block;border-radius:50%;height:12px;width:12px;margin-right:7px;box-shadow:inset 0 0 0 1px #54311540}
+.cu-panel .cu-legend p {font:500 14px/1.75 var(--font-body);color:#5c3a22;margin:12px 0}
+@media(max-width:520px){.cu-row .cu-lamp {flex-direction:column;gap:3px;font-size:12px}.cu-row .cu-lamp i {width:14px;height:14px}.cu-row>button{padding:6px 0}.cu-sky{padding:17px 15px}.cu-spot{gap:8px}.cu-spot strong span{display:block}.cu-panel{margin-inline:-4px}}

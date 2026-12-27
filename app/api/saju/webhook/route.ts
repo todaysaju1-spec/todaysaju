@@ -9,6 +9,8 @@ import { DAILY_TOPIC, normalizeChoice } from "@/lib/topic-options";
 import { artKey } from "@/lib/art-library";
 import { ticketCost } from "@/lib/ticket-packages";
 import { yearRequest } from "@/lib/guide-letters";
+import { calculateSaju } from "ssaju";
+import { makeSky, skyPrompt, stamp, type Sky } from "@/lib/cheonun";
 import { completeLifeReading, editLifeReading, editOutlook, lifeInstructions } from "@/lib/life-editor";
 import { attachDecade, lifeCalendar } from "@/lib/life-decade";
 import { categoryOf, measure } from "@/lib/consultation-metrics";
@@ -136,10 +138,11 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const instant=new Date();
     let calendar: ReturnType<typeof lifeCalendar> | undefined;
     if (guide) {
       try {
-        calendar = lifeCalendar(body.guideInput, body.unknownHour === true);
+        calendar = lifeCalendar(body.guideInput, body.unknownHour === true,instant);
       } catch {
         return NextResponse.json({error:"10년 흐름을 계산하지 못했어요. 생년월일과 시간을 확인해 주세요. 복채는 차감되지 않았어요."},{status:400});
       }
@@ -147,6 +150,17 @@ export async function POST(request: NextRequest) {
     const category = action === "analyze_saju" ? DAILY_TOPIC
       : action === "menu_click" && typeof body.category === "string" ? body.category : "";
     const choice = normalizeChoice(category, body.topicChoice);
+    let sky:Sky|undefined;
+    const unknown=body.unknownHour===true;
+    if(action!=="follow_up" && (calendar || body.skyInput)){
+      try {
+        const {year,month,day,hour,minute,gender}=body.skyInput??{};
+        const input=calendar?.result??calculateSaju({year,month,day,gender,hour:unknown?undefined:hour,minute:unknown?undefined:minute,now:instant});
+        sky=makeSky(input,unknown,guide?"guide":action==="premium_saju"?"life":newYear?"annual":action==="analyze_saju"?"daily":"topic",category,choice,instant);
+      } catch {
+        return NextResponse.json({error:"천운도에 필요한 날짜를 확인해 주세요. 복채가 차감되지 않았습니다."},{status:400});
+      }
+    }
     const n8nPayload: Record<string, unknown> = {
       action: guide ? "premium_saju" : action,
       name: body.name,
@@ -168,6 +182,8 @@ export async function POST(request: NextRequest) {
 
     const isLife = guide || action === "premium_saju";
     if (isLife) n8nPayload.sajuData += "\n"+lifeInstructions;
+    const guidance=sky?skyPrompt(sky):"";
+    if(sky)n8nPayload.sajuData+=guidance;
     const requestReading = async (payload: Record<string,unknown>) => {
       try {
         const response = await fetch(webhookUrl, {
@@ -179,7 +195,7 @@ export async function POST(request: NextRequest) {
     };
     const [data,outlook] = await Promise.all([
       requestReading(n8nPayload),
-      calendar ? requestReading(yearRequest(calendar.chart,calendar.facts,body.question)) : undefined,
+      calendar ? requestReading(yearRequest(calendar.chart,calendar.facts+guidance,body.question)) : undefined,
     ]);
     const calls=[data,outlook].flatMap(block=>Array.isArray(block?.ai_usage)?block.ai_usage:[]);
     try {
@@ -207,7 +223,7 @@ export async function POST(request: NextRequest) {
     if (calendar && (!completeLifeReading(edited) || comparison.length<200)) {
       return NextResponse.json({error:"대사전의 모든 장을 받지 못했어요. 복채는 차감되지 않았어요."},{status:502});
     }
-    const report = calendar ? attachDecade(edited, calendar.compose()+"\n\n"+comparison) : edited;
+    const report = stamp(calendar ? attachDecade(edited, calendar.compose()+"\n\n"+comparison) : edited,sky);
     let newTicketCount: number | undefined;
     let historyId: string | undefined;
     if (guide) {
@@ -255,7 +271,7 @@ export async function POST(request: NextRequest) {
       guestProof: user.is_anonymous && !useTicket ? guestProof(user.id) : undefined,
       artwork,
       receipt, archived, historyId,
-      result_text: needsDailyHeading ? `## 오늘의 한마디\n${text}` : report,
+      result_text: needsDailyHeading ? `## 오늘의 한마디\n${report}` : report,
       standardTicket: newTicketCount,
     });
     if (artwork) {

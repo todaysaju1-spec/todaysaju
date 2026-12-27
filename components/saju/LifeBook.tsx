@@ -9,6 +9,8 @@ import LifeGuide from "./LifeGuide";
 import type { ReadingChart } from "@/lib/reading-chart";
 import { terms, subjects } from "@/lib/book-terms";
 import ReadingOverview from "./ReadingOverview";
+import { Cheonundo, CycleBadge, SkyBadge } from "./Cheonundo";
+import { annual, type Sky } from "@/lib/cheonun";
 
 
 export function Paragraphs({body}:{body:string}) {
@@ -32,9 +34,9 @@ function Notes({entry}:{entry:ResultSection}) {
   </div>;
 }
 
-function Essays({entries,illustrate=false}:{entries:ResultSection[];illustrate?:boolean}) {
+function Essays({entries,illustrate=false,sky}:{entries:ResultSection[];illustrate?:boolean;sky?:Sky}) {
   return <>{entries.map((e,i)=><details key={e.id} open={i===0} className="lb-entry">
-    <summary>{e.title}</summary>
+    <summary><span>{e.title}</span><SkyBadge sky={sky} title={e.title}/></summary>
     {illustrate && paintings[i] && <div className="lb-painting" role="img" aria-label={paintings[i][1]}
       style={{backgroundImage:"url(/book/"+paintings[i][0]+".jpg)",backgroundPosition:"center "+paintings[i][2]+"%"}}/>}
     <Paragraphs body={e.body}/>
@@ -44,7 +46,7 @@ function Essays({entries,illustrate=false}:{entries:ResultSection[];illustrate?:
 const pages=["첫 장","생애","10년","분야별","찾기"];
 export default function LifeBook({text,chart}:{text:string;chart?:ReadingChart|null}) {
   const content=useMemo(()=>unpackBook(text,chart),[text,chart]);
-  const {years,yearNote,lifeNote,cycles,chapters,outlook}=content;
+  const {years,yearNote,lifeNote,cycles,chapters,outlook,sky}=content;
   const displayChart=chart??archivedChart(content);
   const [page,setPage]=useState(0);
   const [selected,select]=useState(0);
@@ -80,6 +82,7 @@ export default function LifeBook({text,chart}:{text:string;chart?:ReadingChart|n
       <h3>십 년의 갈림길</h3>
       {summary && <Paragraphs body={sentences(summary.body).slice(0,3).join(" ")}/>}
       <BookDownload book={content}/>
+      {sky&&<Cheonundo sky={sky} openYear={i=>{select(i);go(2);}}/>}
       <YearMap years={years} open={i=>{select(i);go(2);}}/>
       <button className="lb-link" onClick={()=>go(2)}>10년 종합 해설과 연도별 풀이 <b>›</b></button>
       {displayChart && <ReadingOverview chart={displayChart}/>}
@@ -89,7 +92,7 @@ export default function LifeBook({text,chart}:{text:string;chart?:ReadingChart|n
       <h3>나의 생애 흐름</h3>
       <p className="lb-note">{lifeNote?.body}</p>
       {cycles.map(e=><details key={e.id} open={cycleId ? e.id===cycleId : e===(current??next)} className="lb-entry lb-period">
-        <summary><span>{e.title.replace(" · ","\n")}</span>{e===current&&<small>현재</small>}</summary>
+        <summary><span>{e.title.replace(" · ","\n")}</span><CycleBadge title={e.title} sky={sky}/>{e===current&&<small>현재</small>}</summary>
         <Notes entry={e}/>
       </details>)}
     </>}
@@ -99,16 +102,18 @@ export default function LifeBook({text,chart}:{text:string;chart?:ReadingChart|n
         {years.map((e,i)=><button key={e.id} aria-pressed={i===selected} onClick={()=>select(i)}>{e.title.slice(0,4)}</button>)}
       </div>
       {focus&&<section className="lb-year" aria-live="polite">
-        <h4>{focus.title}</h4>
+        <h4>{focus.title} <SkyBadge sky={sky} period={annual(Number(focus.title.slice(0,4)))} title=""/></h4>
         <Notes entry={focus}/>
       </section>}
+      {sky&&focus&&<Cheonundo key={focus.title} sky={sky} year={Number(focus.title.slice(0,4))}/>}
       <details className="lb-entry"><summary>두 달을 고른 기준</summary><p className="lb-note">{yearNote?.body}</p></details>
       <h3>십 년의 갈림길</h3>
       <Essays entries={outlook}/>
     </>}
     {page===3 && <>
       <h3>내 삶을 읽는 다섯 장</h3>
-      <Essays entries={chapters} illustrate/>
+      {sky&&<p className="lb-note">등불은 상담 당시 대운을 기준으로 읽어요.</p>}
+      <Essays entries={chapters} illustrate sky={sky}/>
     </>}
     {page===4 && <>
       <h3>내 풀이에서 찾기</h3>

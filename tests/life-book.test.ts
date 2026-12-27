@@ -6,8 +6,10 @@ import {lifeDecade,attachDecade} from "../lib/life-decade";
 import {OUTLOOK_HEADING} from "../lib/saju-result-sections";
 import {unpackBook,yearCue,archivedChart} from "../lib/life-book";
 import {makeBookPdf} from "../lib/book-pdf";
+import {makeSky} from "../lib/cheonun";
+import {calculateSaju} from "ssaju";
 
-const sample={year:1993,month:3,day:18,hour:14,minute:11,gender:"남"};
+const sample={year:1993,month:3,day:18,hour:14,minute:11,gender:"남"} as const;
 function make(unknown:boolean){
   const d=lifeDecade(sample,unknown,new Date("2027-01-03"));
   return unpackBook(attachDecade("## 기질\n짧은 글@@@보이지 않을 질문",d+"\n"+OUTLOOK_HEADING+"\n## 긴 흐름\n해설"));
@@ -33,5 +35,10 @@ test("PDFs open for new and legacy books without a new consultation",async()=>{
     const pdf=await PDFDocument.load(await makeBookPdf(b,n=>readFile("public/book/"+n)));
     assert.equal(pdf.getTitle(),"인생 종합 대사전");
     assert.ok(pdf.getPageCount()>=b.years.length+4);
+    if(b.years.length){
+      const sky=makeSky(calculateSaju(sample),true,"guide","",undefined,new Date("2027-01-03"));
+      const updated=await PDFDocument.load(await makeBookPdf({...b,sky},n=>readFile("public/book/"+n)));
+      assert.equal(updated.getPageCount(),pdf.getPageCount()+3);
+    }
   }
 });

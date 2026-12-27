@@ -1216,7 +1216,7 @@ export default function AdminDashboard() {
                               expandedSajuIds.includes(saju.id) ? "" : "line-clamp-3"
                             }`}
                           >
-                            {saju.content}
+                            {saju.content.split("@@@")[0]}
                           </p>
                           <button
                             type="button"

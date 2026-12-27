@@ -1,5 +1,6 @@
 import type { ReadingChart } from "./reading-chart";
 import { bookChapters } from "./life-editor";
+import { readSky } from "./cheonun";
 import { DECADE_HEADING, CYCLE_HEADING, OUTLOOK_HEADING, splitSajuResultSections, type ResultSection } from "./saju-result-sections";
 
 export const paintings = [
@@ -22,11 +23,12 @@ export function unpackBook(text:string,chart?:ReadingChart|null) {
   const [lifeNote,...cycles]=splitSajuResultSections(CYCLE_HEADING+life);
   const chapters=bookChapters(front,chart,calendar);
   const outlook=splitSajuResultSections(view);
-  const saved=calendar.match(/^네 기둥 · (.+)$/m)?.[1]?.split(" ");
+  const sky=readSky(text);
+  const saved=calendar.match(/^네 기둥 · (.+)$/m)?.[1]?.split(" ")??sky?.natal.map(p=>p||"미상");
   const raw=chart?.pillars.map(p=>p?.map(c=>c.hanja).join("")??"미상")??saved;
   const pillars=raw?.length===4 && raw.every((p,i)=>(i===0 && p==="미상")||/^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$/.test(p))?raw:[];
   const counts=elements.map((_,i)=>[...pillars.join("")].filter(x=>elementIndex(x)===i).length);
-  return {years,yearNote,lifeNote,cycles,chapters,outlook,pillars,counts};
+  return {years,yearNote,lifeNote,cycles,chapters,outlook,pillars,counts,sky};
 }
 export type Book = ReturnType<typeof unpackBook>;
 

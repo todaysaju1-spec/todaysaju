@@ -3,6 +3,7 @@ import { PDFDocument, PDFPage, rgb, pushGraphicsState, popGraphicsState, rectang
 import { type Book, paintings, colors, elements, elementIndex, yearCue } from "./life-book";
 import { terms, subjects } from "./book-terms";
 import { sentences } from "./life-editor";
+import { annual, areaFor, columns, lights, longPeriods, mainPeriod, monthly, periods, signal, type Period, type Signal } from "./cheonun";
 
 const W=460,H=682, M=35, right=W-M, bodyW=right-M, bottom=628;
 const ink="#32261f", russet="#893b23", ochre="#885929", green="#336355", faded="#775e47",
@@ -113,6 +114,36 @@ export async function makeBookPdf(book:Book,asset=load) {
   };
   const toc:Array<[string,number]>=[];
   const chapter=(s:string)=>{toc.push([s,doc.getPageCount()+1]);start(s);};
+  const sky=book.sky;
+  const lamp=(item:Signal,x:number,base:number,size=11)=>{
+    const l=lights[item.level];
+    const center={x:x+5,y:H-base+size*.36};
+    page.drawCircle({...center,size:size*.43,color:paint(["#b62b35","#e07713","#e8b026","#81a52b","#058466"][item.level])});
+    page.drawCircle({x:center.x-1.2,y:center.y+1.6,size:1.25,color:paint(paper),opacity:.8});
+    txt(l.name,x+15,base,size,ink);
+  };
+  const lanternTable=(rows:Period[],headingText:string)=>{
+    if(!sky)return;
+    chapter(headingText);heading(headingText);
+    prose("등불은 행동의 속도를 살피는 기준이에요. 재물은 소비 습관, 생활은 일정과 휴식을 뜻해요. 등불로 사건이나 결과를 단정할 수 없어요.",12,faded);
+    box(M,y,bodyW,28,night);
+    txt(rows[0].unit==="대운"?"대운":"세운",M+8,y+19,11,paper);
+    columns.forEach((h,i)=>txt(h,M+115+i*55,y+19,11,paper,"center"));
+    y+=28;
+    for(const p of rows){
+      if(p.unit==="대운"?main?.unit==="대운"&&main.year===p.year:sky.cycles.some(c=>c[0]===p.year))box(M,y,bodyW,27,"#f3debf");
+      line(y);
+      txt(p.unit==="대운"?p.label:p.label+" "+p.pair,M+7,y+18,11.3,ink,"left",80);
+      columns.forEach((a,i)=>lamp(signal(sky,p,a),M+96+i*55,y+18));
+      y+=27;
+    }
+    y+=16;
+    for(let i=4;i>=0;i--){
+      lamp({level:i,title:"",reason:"",tip:""},M+6,y+12);
+      txt(lights[i].action,M+63,y+12,11.4,ink); y+=19;
+    }
+  };
+  const main=sky?mainPeriod(sky):undefined;
 
   page=doc.addPage([W,H]);
   box(0,0,W,H,night);
@@ -129,6 +160,29 @@ export async function makeBookPdf(book:Book,asset=load) {
   txt("개인 소장본",right,603,12,gold,"right");
   start("차례");
   const contents=page;
+  if(sky&&main&&years.length===10){
+    lanternTable(periods(sky),"천운도 · 십 년의 등불");
+    prose("강조한 띠는 새 대운이 시작되는 해입니다. 연도별 풀이에서 종합 등불의 근거를 읽어 보세요.",11,faded);
+    const spans=longPeriods(sky);
+    if(spans.length){
+      lanternTable(spans.slice(0,10),"천운도 · 생애의 등불");
+      prose("태어난 날을 기준으로 대운의 두 글자와 분야별 십성, 합·충·형·파·해를 비교해요. "+(sky.natal[0]?"일간의 강약과 용신 후보, 오행 분포도 참고해요.":"출생 시각 미상으로 시주와 강약·용신은 제외했어요."),11,faded);
+    }
+    chapter("천운도 · 월별 등불");heading("열두 달의 흐름");
+    prose("각 해의 종합 등불을 월별로 나눠 봅니다. 양력 각 달 15일 기준으로 월주와 그때의 세운·대운을 살펴요. 1월은 입춘 전이므로 직전 해의 세운을 적용합니다.",12,faded);
+    for(const startMonth of [1,7]){
+      box(M,y,bodyW,25,night);
+      txt("연도",M+7,y+17,10.5,paper);
+      for(let j=0;j<6;j++)txt(startMonth+j+"월",M+69+j*54,y+17,10.5,paper,"center");
+      y+=25;
+      for(const p of periods(sky)){
+        line(y);txt(String(p.year),M+7,y+15,10.6,ink);
+        for(let j=0;j<6;j++)lamp(signal(sky,monthly(p.year,startMonth+j)),M+52+j*54,y+15,10);
+        y+=18.5;
+      }
+      y+=13;
+    }
+  }
   if(pillars.length){
     chapter("나의 명식");
     heading("네 기둥으로 읽는 나");
@@ -212,7 +266,14 @@ export async function makeBookPdf(book:Book,asset=load) {
       if(!i)chapter("연도별 풀이와 실천법");else start("연도별 풀이와 실천법");
       heading(e.title);
       const cue=yearCue(e);
-      if(cue.theme && cue.join!=="—"){
+      if(sky){
+        const v=signal(sky,annual(Number(e.title.slice(0,4))));
+        const size=11.2,lines=wrap(v.reason,size,bodyW-63);
+        const h=lines.length*16+15;
+        box(M,y,bodyW,h,"#f4e7ce");lamp(v,M+9,y+19);
+        lines.forEach((l,i)=>txt(l,M+56,y+18+i*16,size));
+        y+=h+8;
+      }else if(cue.theme && cue.join!=="—"){
         box(M,y,bodyW,34,night);
         txt("함께 조율   "+cue.join,M+14,y+22,12,gold);
         txt("다시 점검   "+cue.adjust,right-14,y+22,12,paper,"right");
@@ -224,7 +285,12 @@ export async function makeBookPdf(book:Book,asset=load) {
     }
   }
   for(const [i,e] of chapters.entries()){
-    chapter(e.title);heading(e.title);
+    chapter(e.title);
+    if(sky&&main){
+      txt(e.title,M,y+20,21,ink,"left",bodyW-58);
+      lamp(signal(sky,main,areaFor(e.title)),right-45,y+17,12);
+      y+=41;
+    }else heading(e.title);
     const picture=paintings[i];
     const parts=sentences(e.body);
     const paragraphs=parts.length?[parts[0]]:[];
@@ -256,7 +322,7 @@ export async function makeBookPdf(book:Book,asset=load) {
   rows.slice(0,16).forEach(([title,number],i)=>{
     line(y);txt(num(i+1),M,y+21,11,ochre);
     txt(title.replace(/^0\d\. /,""),M+40,y+21,13.2,ink,"left",290);
-    txt(num(number),right,y+21,13,russet,"right");y+=30;
+    txt(num(number),right,y+21,13,russet,"right");y+=rows.length>15?28:30;
   });
   y+=12;
   prose("전통 명리의 상징을 바탕으로 쓴 개인용 풀이입니다. 중요한 선택은 현재 상황과 함께 살펴보세요.",11.5,faded);

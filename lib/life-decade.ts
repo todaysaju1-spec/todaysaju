@@ -69,7 +69,7 @@ export function lifeCalendar(input: unknown, unknownHour: boolean, now = new Dat
         (unknownHour?" 출생 시각을 몰라 절기와 대운 경계는 달라질 수 있어요.":""),
       ...chapters,cycleNotes(result,start,!unknownHour)].join("\n\n");
   }
-  return {facts, chart, start, compose};
+  return {facts, chart, start, compose, result};
 }
 
 export function lifeDecade(input: unknown, unknownHour: boolean, now = new Date()) {

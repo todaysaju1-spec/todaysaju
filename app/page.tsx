@@ -10,6 +10,8 @@ import { safeGetItem, safeGetJSON, safeSetJSON, safeSetItem, safeSessionGetItem,
 import { getPartnerWebhookFields, hasPartnerBirthInput } from "@/lib/partner-saju-payload";
 import { calculateSajuFromUserInfo } from "@/lib/saju-dashboard-utils";
 import { readingChart, type ReadingChart } from "@/lib/reading-chart";
+import { followSky, readSky, skyPrompt, stamp } from "@/lib/cheonun";
+import { SavedSky } from "@/components/saju/Cheonundo";
 import { DAILY_TOPIC, normalizeChoice, topicOptions, type TopicChoice } from "@/lib/topic-options";
 import { artForReading } from "@/lib/reading-highlights";
 import { portraitFor, wantsPortrait } from "@/lib/portrait";
@@ -345,7 +347,7 @@ const displayReading = (text: string, result?: SajuResult, options?: { yearly?: 
     portrait: options?.category === choice.category ? portraitFor(chart, choice) : undefined,
   } : null);
   const [main, next = ""] = text.split("@@@");
-  setSajuResultText(main.trim());
+  setSajuResultText(stamp(main.trim(),readSky(text)));
   setSuggestedQuestions(next.split("||").map(q => q.trim()).filter(Boolean).slice(0, 5));
 };
 const [showPartner, setShowPartner] = useState(false);
@@ -1394,6 +1396,7 @@ const handleUseTicketAndRetry = async () => {
     // 3. 계산된 만세력 데이터를 서버 API로 전송 (서버가 n8n 호출 + 무료/티켓 사용량을 검증)
     const webhookResult = await callSajuWebhook({
       action: "analyze_saju",
+      skyInput: sajuResult.input,
       topicChoice: hanok ? choice : undefined,
       artSelection: options?.skipFreeLimitCheck ? readingArt(sajuResult) : undefined,
       work: hanok ? work : undefined,
@@ -1464,10 +1467,11 @@ const handleFollowUp = async (question: string) => {
   setFollowUpResult("");
 
   try {
+    const follow=followSky(readSky(sajuResultText),question);
     const webhookResult = await callSajuWebhook({
       action: "follow_up",
       name: userInfo.name,
-      sajuData: sajuResultText,
+      sajuData: sajuResultText.split("@@@")[0]+(follow?skyPrompt(follow):""),
       question: question,
       maritalStatus: userInfo.maritalStatus,
       // 같은 결과 화면에서 이미 오간 꼬리질문/답변들 — n8n이 활용하면 "방금 답한 내용"을
@@ -1484,13 +1488,11 @@ const handleFollowUp = async (question: string) => {
       if (rawText.includes("||")) {
         const parts = rawText.split("||");
         cleanText = parts[0].trim(); // 기호 앞부분(순수 답변)만 빼냅니다.
-        setFollowUpResult(cleanText); // 결과창에 출력
 
         // 나머지 조각들(추천 질문)은 칩 버튼으로 싹 갈아끼우기
         const newQuestions = parts.slice(1).map((q: string) => q.trim()).filter((q: string) => q !== "");
         setSuggestedQuestions(newQuestions);
       } else {
-        setFollowUpResult(rawText);
         setSuggestedQuestions([]);
       }
 
@@ -1502,7 +1504,9 @@ const handleFollowUp = async (question: string) => {
       trackEvent("followup_answered");
 
       // 👇 꼬리질문 내용도 DB에 저장!
-      saveSajuHistory("followup", question, cleanText);
+      const answer=stamp(cleanText,follow);
+      setFollowUpResult(answer);
+      saveSajuHistory("followup", question, answer);
 
     } else {
       setFollowUpResult(webhookResult.error || "서버 통신이 지연되고 있습니다. 다시 시도해주세요.");
@@ -1562,6 +1566,7 @@ const handleFollowUp = async (question: string) => {
       // 5. 서버 API로 전송 (action: menu_click) — 서버가 티켓 차감 + n8n 호출을 함께 처리
       const webhookResult = await callSajuWebhook({
         action: "menu_click",
+        skyInput: sajuResult.input,
         confirmedCost: ticketCost(false, newYear).amount,
         artSelection: readingArt(sajuResult, title),
         topicChoice: hanok && topicOptions(title) ? choice : undefined,
@@ -1640,6 +1645,7 @@ const handlePremiumClick = async (plan: LifePlan) => {
     const webhookResult = await callSajuWebhook({
       action: plan === "guide" ? "life_guide" : "premium_saju",
       guideInput: plan === "guide" ? sajuResult.input : undefined,
+      skyInput: plan === "premium" ? sajuResult.input : undefined,
       confirmedCost: ticketCost(plan, false).amount,
       artSelection: readingArt(sajuResult, "인생 사주"),
       work: hanok ? work : undefined,
@@ -2434,12 +2440,13 @@ const handlePremiumClick = async (plan: LifePlan) => {
                   <p className="text-xs text-[var(--text-muted)] mb-5">
                     {new Date(selectedHistory.created_at).toLocaleString('ko-KR', { year:'numeric', month:'long', day:'numeric', hour:'2-digit', minute:'2-digit' })}
                   </p>
+                  <SavedSky text={selectedHistory.content}/>
                   {hanok && selectedHistory.type === "premium" && selectedHistory.title !== "인생 사주 · 5냥" &&
                     <LifeGuide text={selectedHistory.content} expanded={selectedHistory.title === lifePlans.guide.title}/>}
                   {hanok && selectedHistory.title === "미래의 인연 얼굴 · 연애 풀이" &&
                     <button className="hk-library-link" onClick={() => setShowArtLibrary(true)}>그림 보관함에서 초상화 보기</button>}
                   <div className="hk-archive text-base md:text-lg text-[var(--text-muted)] leading-relaxed tracking-wide whitespace-pre-wrap bg-[var(--bg-base)] p-5 md:p-6 rounded-2xl border border-[var(--border-default)]">
-                    {hanok ? lifeOverview(selectedHistory.content?.split("@@@")[0] ?? "").replaceAll("**", "") : selectedHistory.content}
+                    {lifeOverview(selectedHistory.content?.split("@@@")[0] ?? "").replaceAll("**", "")}
                   </div>
                 </div>
               ) : (
@@ -2462,7 +2469,7 @@ const handlePremiumClick = async (plan: LifePlan) => {
                         </span>
                       </div>
                       <p className="text-xs text-[var(--text-muted)] line-clamp-2 leading-relaxed">
-                        {item.type==="premium" && item.title===lifePlans.guide.title ? "장기 보관 · 대사전 펼치기 및 PDF 저장 ›" : item.content}
+                        {item.type==="premium" && item.title===lifePlans.guide.title ? "장기 보관 · 대사전 펼치기 및 PDF 저장 ›" : item.content?.split("@@@")[0]}
                       </p>
                     </div>
                   ))
