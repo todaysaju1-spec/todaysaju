@@ -9,6 +9,8 @@ import ReadingOverview from "@/components/saju/ReadingOverview";
 import { ReadingPaintings } from "@/components/saju/ReadingLandscape";
 import FuturePortrait from "./FuturePortrait";
 import LifeGuide from "./LifeGuide";
+import LifeBook, { Paragraphs } from "./LifeBook";
+import { OUTLOOK_HEADING } from "@/lib/saju-result-sections";
 
 type ResultReadingProps = {
   text: string;
@@ -34,6 +36,9 @@ function PremiumCtaBanner({ cta }: { cta: string }) {
 }
 
 export default function ResultReading({ text, chart }: ResultReadingProps) {
+  if (chart?.lifePlan==="guide" && text.includes(OUTLOOK_HEADING)) {
+    return <><LifeBook text={text} chart={chart}/>{chart.artwork && <ReadingPaintings chart={chart} highlights={[]}/>}</>;
+  }
   return <ReadingSections key={text} text={text} chart={chart} />;
 }
 
@@ -139,7 +144,7 @@ function ReadingSections({ text, chart }: ResultReadingProps) {
                 className="px-4 pb-4 text-[var(--text-body)] text-base md:text-lg leading-loose tracking-wide whitespace-pre-wrap border-t border-[var(--border-default)]/60 pt-3"
                 style={{ fontFamily: "var(--font-body)" }}
               >
-                {chart?.year && section.title.includes("월별") ? <MonthList body={section.body}/> : section.body}
+                {chart?.year && section.title.includes("월별") ? <MonthList body={section.body}/> : chart?.lifePlan ? <Paragraphs body={section.body}/> : section.body}
               </div>
             )}
           </section>

@@ -14,7 +14,8 @@ import { DAILY_TOPIC, normalizeChoice, topicOptions, type TopicChoice } from "@/
 import { artForReading } from "@/lib/reading-highlights";
 import { portraitFor, wantsPortrait } from "@/lib/portrait";
 import LifeGuide from "@/components/saju/LifeGuide";
-import { lifeOverview } from "@/lib/saju-result-sections";
+import LifeBook from "@/components/saju/LifeBook";
+import { OUTLOOK_HEADING, lifeOverview } from "@/lib/saju-result-sections";
 import ArtLibrary from "@/components/saju/ArtLibrary";
 import { artKey, artSelection, type ArtReceipt } from "@/lib/art-library";
 import { normalizeWork, type Work } from "@/lib/reading-story";
@@ -2417,13 +2418,15 @@ const handlePremiumClick = async (plan: LifePlan) => {
                   <p className="text-xs text-[var(--text-muted)] mb-5">
                     {new Date(selectedHistory.created_at).toLocaleString('ko-KR', { year:'numeric', month:'long', day:'numeric', hour:'2-digit', minute:'2-digit' })}
                   </p>
+                  {hanok && selectedHistory.type === "premium" && selectedHistory.content?.includes(OUTLOOK_HEADING) ?
+                    <div className="hk-paper"><LifeBook key={selectedHistory.id} text={selectedHistory.content}/></div> : <>
                   {hanok && selectedHistory.type === "premium" && selectedHistory.title !== "인생 사주 · 5냥" &&
                     <LifeGuide text={selectedHistory.content} expanded={selectedHistory.title === lifePlans.guide.title}/>}
                   {hanok && selectedHistory.title === "미래의 인연 얼굴 · 연애 풀이" &&
                     <button className="hk-library-link" onClick={() => setShowArtLibrary(true)}>그림 보관함에서 초상화 보기</button>}
                   <div className="hk-archive text-base md:text-lg text-[var(--text-muted)] leading-relaxed tracking-wide whitespace-pre-wrap bg-[var(--bg-base)] p-5 md:p-6 rounded-2xl border border-[var(--border-default)]">
                     {hanok ? lifeOverview(selectedHistory.content?.split("@@@")[0] ?? "").replaceAll("**", "") : selectedHistory.content}
-                  </div>
+                  </div></> }
                 </div>
               ) : (
                 // 📋 리스트 화면 (처음 켰을 때)

@@ -25,7 +25,7 @@ function rates(model:string, prompt:number, date:Date) {
 export function measure(category:string, raw:unknown, date=new Date()):Meter {
   const items:ApiCall[] = Array.isArray(raw) ? raw : [];
   const meter:Meter = {category,calls:items.length,input:0,output:0,thinking:0,usd:null,models:[]};
-  let complete = items.length >= (category==="인생 사주" || category==="인생 종합 대사전" ? 5 : 1);
+  let complete = items.length >= (category==="인생 종합 대사전" ? 6 : category==="인생 사주" ? 5 : 1);
   let usd = 0;
   for (const item of items) {
     const model=typeof item?.model==="string" && /^[\w.-]{1,100}$/.test(item.model) ? item.model : "unknown";

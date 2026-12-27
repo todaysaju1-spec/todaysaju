@@ -6,7 +6,8 @@ import { withReadingGuidance } from "../lib/reading-guidance";
 import { portraitFor, validPortrait } from "../lib/portrait";
 import { intentCost, packageForShortage, ticketCost } from "../lib/ticket-packages";
 import { attachDecade, lifeDecade } from "../lib/life-decade";
-import { lifeOverview, splitSajuResultSections } from "../lib/saju-result-sections";
+import { editLifeReading, editOutlook } from "../lib/life-editor";
+import { CYCLE_HEADING, lifeOverview, splitSajuResultSections } from "../lib/saju-result-sections";
 import type { ReadingChart } from "../lib/reading-chart";
 
 test("all non-career themes use their own choices and do not inherit job prompts", () => {
@@ -76,15 +77,40 @@ test("life guide adds ten KST years before follow-ups and preserves the original
   const start = new Date("2026-12-31T15:00:00Z");
   for (const unknown of [true,false]) {
     const decade = lifeDecade(birth,unknown,start);
-    const [, ...years] = splitSajuResultSections(decade);
+    const [yearBlock,cycleBlock] = decade.split(CYCLE_HEADING);
+    const [, ...years] = splitSajuResultSections(yearBlock);
+    assert.match(cycleBlock,/지금 ·/);
+    assert.match(cycleBlock,/돌아볼 질문/);
+    assert.match(cycleBlock,/준비할 일/);
     assert.equal(years.length,10);
     years.forEach(({title,body}, i) => {
       assert.ok(title.startsWith((2027+i)+"년"));
       assert.match(body,/해 볼 일/);
+      assert.match(body,/명리의 근거/);
+      assert.match(body,/한 달 뒤/);
+      assert.equal(body.match(/월 .{2} · (육합|충)/g)?.length,2);
     });
     const report = attachDecade("## 총운\n기질@@@질문",decade);
     assert.equal(lifeOverview(report),"## 총운\n기질");
     assert.ok(report.endsWith("@@@질문"));
   }
   assert.throws(()=>lifeDecade({...birth,month:2,day:31},false,start));
+});
+
+test("health predictions stay out of the reading, year comparison and questions",()=>{
+  const source="계획을 적어 보세요. 소화 불량이 오기 쉬운 체질입니다.\n### 05. 건강과 개운법\n신장 질환에 주의하세요. 주말에는 휴식 시간을 정하세요.@@@위장이 약한가요?||시간을 어떻게 나눌까요?";
+  const edited = editLifeReading(source);
+  assert.doesNotMatch(edited,/소화|체질|신장|위장/);
+  assert.match(edited,/생활 리듬/);
+  assert.match(edited,/@@@시간을/);
+  assert.doesNotMatch(editOutlook(source),/질환|체질/);
+});
+
+test("different birth pillars and cycles change the same year",()=>{
+  const input={year:1992,month:9,day:20,hour:8,minute:30,gender:"남"};
+  const date=new Date("2027-06-10");
+  const a=lifeDecade(input,false,date), b=lifeDecade({...input,day:21},false,date);
+  assert.notEqual(a.split("## 2028")[0],b.split("## 2028")[0]);
+  assert.match(a,/전환점 ·/);
+  assert.doesNotMatch(lifeDecade(input,true,date),/태어난 시각의/);
 });

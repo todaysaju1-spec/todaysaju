@@ -5,6 +5,9 @@ export type ResultSection = {
 };
 
 export const DECADE_HEADING = "## 나의 10년 흐름";
+export const OUTLOOK_HEADING = "## 십 년의 갈림길";
+export const CYCLE_HEADING = "## 나의 생애 흐름";
+
 export function lifeOverview(text: string) {
   return text.split(DECADE_HEADING)[0].trimEnd();
 }

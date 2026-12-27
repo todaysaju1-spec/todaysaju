@@ -8,9 +8,14 @@ import { wantsPortrait } from "@/lib/portrait";
 import { DAILY_TOPIC, normalizeChoice } from "@/lib/topic-options";
 import { artKey } from "@/lib/art-library";
 import { ticketCost } from "@/lib/ticket-packages";
-import { attachDecade, lifeDecade } from "@/lib/life-decade";
+import { yearRequest } from "@/lib/guide-letters";
+import { editLifeReading, editOutlook, lifeInstructions } from "@/lib/life-editor";
+import { splitSajuResultSections } from "@/lib/saju-result-sections";
+import { attachDecade, lifeCalendar } from "@/lib/life-decade";
 import { categoryOf, measure } from "@/lib/consultation-metrics";
 import { guestProof } from "@/lib/guest-conversion";
+
+export const maxDuration = 300;
 
 const FREE_SAJU_TITLE = "오늘의 무료 사주";
 const FREE_SAJU_TYPE = "free";
@@ -132,10 +137,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    let decade = "";
+    let calendar: ReturnType<typeof lifeCalendar> | undefined;
     if (guide) {
       try {
-        decade = lifeDecade(body.guideInput, body.unknownHour === true);
+        calendar = lifeCalendar(body.guideInput, body.unknownHour === true);
       } catch {
         return NextResponse.json({error:"10년 흐름을 계산하지 못했어요. 생년월일과 시간을 확인해 주세요. 복채는 차감되지 않았어요."},{status:400});
       }
@@ -147,7 +152,7 @@ export async function POST(request: NextRequest) {
       action: guide ? "premium_saju" : action,
       name: body.name,
       sajuData: action === "follow_up" ? body.sajuData
-        : withReadingGuidance(body.sajuData, newYear, body.unknownHour === true, body.work, useTicket,
+        : withReadingGuidance(calendar?.chart ?? body.sajuData, newYear, body.unknownHour === true, body.work, useTicket,
             category, choice),
       maritalStatus: body.maritalStatus,
       hasChildren: body.hasChildren,
@@ -162,19 +167,26 @@ export async function POST(request: NextRequest) {
       }),
     };
 
-    let data;
-    try {
-      const n8nRes = await fetch(webhookUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(n8nPayload),
-      });
-      if (n8nRes.ok) data = await n8nRes.json();
-    } catch { /* A failed call may still have incurred costs. */ }
+    const isLife = guide || action === "premium_saju";
+    if (isLife) n8nPayload.sajuData += "\n"+lifeInstructions;
+    const requestReading = async (payload: Record<string,unknown>) => {
+      try {
+        const response = await fetch(webhookUrl, {
+          method:"POST", headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),
+          signal:AbortSignal.timeout(275000),
+        });
+        if (response.ok) return await response.json();
+      } catch { /* No charge when a required chapter could not be retrieved. */ }
+    };
+    const [data,outlook] = await Promise.all([
+      requestReading(n8nPayload),
+      calendar ? requestReading(yearRequest(calendar.chart,calendar.facts,body.question)) : undefined,
+    ]);
+    const calls=[data,outlook].flatMap(block=>Array.isArray(block?.ai_usage)?block.ai_usage:[]);
     try {
       const category = categoryOf(action,useTicket,newYear,body.category);
       const {error}=await admin.from("analytics_events").insert({
-        event_name:"ai_usage_v1", metadata:measure(category,data?.ai_usage),
+        event_name:"ai_usage_v1", metadata:measure(category,calls),
       });
       if(error) console.error("AI 사용량 집계 오류",error.code);
     } catch { console.error("AI 사용량 기록 불가"); }
@@ -191,7 +203,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const report = guide ? attachDecade(text, decade) : text;
+    const edited = isLife ? editLifeReading(text) : text;
+    const comparison = calendar && typeof outlook?.result_text==="string" ? editOutlook(outlook.result_text) : "";
+    if (calendar && (splitSajuResultSections(edited).filter(s=>s.body).length<5 || comparison.length<200)) {
+      return NextResponse.json({error:"대사전의 모든 장을 받지 못했어요. 복채는 차감되지 않았어요."},{status:502});
+    }
+    const report = calendar ? attachDecade(edited, calendar.compose()+"\n\n"+comparison) : edited;
     let newTicketCount: number | undefined;
     if (useTicket) {
       // 서버가 계산한 장수만큼 잔액이 있을 때만 한 번에 차감한다.
