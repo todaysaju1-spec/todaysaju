@@ -109,6 +109,7 @@ test("a separate preamble cannot bump the relationships chapter into health",()=
   assert.equal(completeLifeReading(broken),false);
   assert.match(bookChapters(broken)[3].title,/연애와 가족 관계/);
   assert.equal(bookChapters(broken).length,5);
+  assert.match(bookChapters(broken,null,"태어난 날의 윗글자 甲과 각 해의 두 글자\n태어난 날의 子 글자와 이번 午")[3].body,/甲子.*子\(수\)/);
 });
 
 test("health predictions stay out of the reading, year comparison and questions",()=>{

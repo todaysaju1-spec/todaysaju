@@ -13,7 +13,7 @@ function unpack(text:string,chart?:ReadingChart|null) {
   const [life,view=""]=extra.split(OUTLOOK_HEADING);
   const [yearNote,...years]=splitSajuResultSections(DECADE_HEADING+calendar);
   const [lifeNote,...cycles]=splitSajuResultSections(CYCLE_HEADING+life);
-  const chapters=bookChapters(front,chart);
+  const chapters=bookChapters(front,chart,calendar);
   const outlook=splitSajuResultSections(view);
   return {years,yearNote,lifeNote,cycles,chapters,outlook};
 }

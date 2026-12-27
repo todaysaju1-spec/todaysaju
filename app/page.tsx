@@ -2347,7 +2347,18 @@ const handlePremiumClick = async (plan: LifePlan) => {
       )}
       {/* 👤 [모달] 마이페이지 · 사주 보관함 */}
       {showArtLibrary && isRealUser && <ArtLibrary key={user.id} load={loadArtLibrary} close={() => setShowArtLibrary(false)}/>}
-      {showHistoryModal && (
+      {showHistoryModal && hanok && selectedHistory?.type === "premium" && selectedHistory.content?.includes(OUTLOOK_HEADING) ? (
+        <div className="fixed inset-0 z-[100] flex bg-black/85 backdrop-blur-sm">
+          <div className="lb-archive hk-paper" role="dialog" aria-modal="true" aria-label="사주 보관함 · 인생 종합 대사전">
+            <header>
+              <button type="button" onClick={()=>setSelectedHistory(null)}>← 보관함</button>
+              <strong>인생 종합 대사전</strong>
+              <button type="button" onClick={()=>{setShowHistoryModal(false);setSelectedHistory(null);}}>닫기</button>
+            </header>
+            <div><LifeBook key={selectedHistory.id} text={selectedHistory.content}/></div>
+          </div>
+        </div>
+      ) : showHistoryModal && (
         <div className="fixed inset-0 bg-black/85 backdrop-blur-sm z-[100] flex flex-col items-center justify-center p-5 animate-in fade-in">
           <div className="hk-history bg-[var(--bg-elevated)] border border-[var(--brand-primary)]/50 w-full max-w-md max-h-[85vh] rounded-3xl flex flex-col shadow-2xl relative overflow-hidden">
             
@@ -2418,15 +2429,13 @@ const handlePremiumClick = async (plan: LifePlan) => {
                   <p className="text-xs text-[var(--text-muted)] mb-5">
                     {new Date(selectedHistory.created_at).toLocaleString('ko-KR', { year:'numeric', month:'long', day:'numeric', hour:'2-digit', minute:'2-digit' })}
                   </p>
-                  {hanok && selectedHistory.type === "premium" && selectedHistory.content?.includes(OUTLOOK_HEADING) ?
-                    <div className="hk-paper"><LifeBook key={selectedHistory.id} text={selectedHistory.content}/></div> : <>
                   {hanok && selectedHistory.type === "premium" && selectedHistory.title !== "인생 사주 · 5냥" &&
                     <LifeGuide text={selectedHistory.content} expanded={selectedHistory.title === lifePlans.guide.title}/>}
                   {hanok && selectedHistory.title === "미래의 인연 얼굴 · 연애 풀이" &&
                     <button className="hk-library-link" onClick={() => setShowArtLibrary(true)}>그림 보관함에서 초상화 보기</button>}
                   <div className="hk-archive text-base md:text-lg text-[var(--text-muted)] leading-relaxed tracking-wide whitespace-pre-wrap bg-[var(--bg-base)] p-5 md:p-6 rounded-2xl border border-[var(--border-default)]">
                     {hanok ? lifeOverview(selectedHistory.content?.split("@@@")[0] ?? "").replaceAll("**", "") : selectedHistory.content}
-                  </div></> }
+                  </div>
                 </div>
               ) : (
                 // 📋 리스트 화면 (처음 켰을 때)

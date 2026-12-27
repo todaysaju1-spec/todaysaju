@@ -33,7 +33,7 @@ export function completeLifeReading(text:string) {
 
 // Earlier books with a preamble sometimes saved two routines instead of chapter 4.
 // Reconstruct a labeled exercise from the natal day, without rewriting stored history.
-export function bookChapters(front:string, chart?:ReadingChart|null) {
+export function bookChapters(front:string, chart?:ReadingChart|null, calendar="") {
   const entries=splitSajuResultSections(front);
   if (entries.filter(e=>e.title===titles[4]).length<2 || entries.some(e=>chapterIndex(e.title)===3)) return entries;
   const day=chart?.pillars[1];
@@ -44,10 +44,22 @@ export function bookChapters(front:string, chart?:ReadingChart|null) {
     금:"고민을 듣고 해결책이 떠오를 때, 조언을 원하는지 먼저 물어보세요.",
     수:"상대의 말을 오래 듣고 난 뒤 내 바람도 한 문장으로 전해 보세요.",
   };
-  const intro=day ? "태어난 날의 두 글자 "+day[0].hanja+day[1].hanja+"에서 아래 글자 "+day[1].hanja+"("+day[1].element+")는 가까운 관계를 살피는 자리예요. "+actions[day[1].element] : "가까운 사이일수록 상대가 어떤 도움을 바라는지 먼저 물어보세요.";
+  // History stores the calendar but not the original chart. Use only explicit day references.
+  const stem=day?.[0].hanja ?? calendar.match(/태어난 날의 윗글자 ([甲乙丙丁戊己庚辛壬癸])/)?.[1];
+  const branch=day?.[1].hanja ?? calendar.match(/태어난 날의 ([子丑寅卯辰巳午未申酉戌亥]) 글자/)?.[1];
+  const elements:Record<string,keyof typeof actions>={寅:"목",卯:"목",巳:"화",午:"화",丑:"토",辰:"토",未:"토",戌:"토",申:"금",酉:"금",子:"수",亥:"수"};
+  const element=day?.[1].element ?? (branch && elements[branch]);
+  const examples=splitSajuResultSections(calendar).flatMap(({title,body})=>{
+    const year=title.match(/^\d{4}년/)?.[0];
+    const relation=body.match(/태어난 날의 . 글자와 이번 (.)의 관계를 ‘(충|육합)’/);
+    if(!year || !relation || !branch) return [];
+    return [year+"에는 "+branch+"와 "+relation[1]+"의 "+relation[2]+"을 관계를 돌아보는 단서로 삼아 보세요. "+
+      (relation[2]==="충"?"가족과 휴일 계획이 엇갈리면, 각자 포기하기 어려운 시간 하나를 먼저 정하고 남은 시간에 함께할 일을 고르세요.":"두 사람이 함께 해 보고 싶은 일을 한 가지씩 적고, 둘 다 편한 날짜에 한 시간만 먼저 해 보세요.")];
+  }).slice(0,2);
+  const intro=stem && branch && element ? "태어난 날의 두 글자 "+stem+branch+"에서 아래 글자 "+branch+"("+element+")는 가까운 관계를 살피는 자리예요. "+actions[element] : "가까운 사이일수록 상대가 어떤 도움을 바라는지 먼저 물어보세요.";
   return titles.map((title,i)=>{
     const group=entries.filter(e=>chapterIndex(e.title)===i);
-    const body=i===3 ? intro+" 연인이나 가족이 힘든 하루를 이야기하면 “오늘은 그냥 들어 줄까, 같이 방법을 찾아볼까?”라고 건네 보세요. 일주일 후에는 어떤 대화에서 서로의 말을 덜 끊었는지 돌아보세요."
+    const body=i===3 ? [intro,...examples,"연인이나 가족이 힘든 하루를 이야기하면 “오늘은 그냥 들어 줄까, 같이 방법을 찾아볼까?”라고 건네 보세요. 일주일 후에는 어떤 대화에서 서로의 말을 덜 끊었는지 돌아보세요."].join(" ")
       : i===4 ? group.reduce((a,b)=>a.length>b.body.length?a:b.body,"") : group.map(e=>e.body).join("\n");
     return {id:"chapter-"+i,title:i===3?title+" · 명식으로 보는 실천":title,body};
   }).filter(e=>e.body);
