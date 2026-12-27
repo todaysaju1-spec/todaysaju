@@ -10,6 +10,7 @@ import { getCurrentTenantTheme } from "@/lib/tenant-theme";
 import "./globals.css";
 import "./hanok.css";
 import "./cheonundo.css";
+import "./reading-preview.css";
 
 async function isHanokSite() {
   return ((await headers()).get("x-tenant-slug") ?? "todaysaju") === "todaysaju";

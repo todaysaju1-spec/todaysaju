@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { ArrowLeft, BookOpen, ChevronRight, CircleHelp, UserRound, Volume2, VolumeX, X } from "lucide-react";
 import { lifePlans, ticketCost, UNIT_PRICE } from "@/lib/ticket-packages";
 import { NEW_YEAR_MENU, NEW_YEAR_TITLE } from "@/lib/new-year-reading";
@@ -12,6 +13,9 @@ export type Scene = "login" | "consult" | "input" | "analyzing" | "result";
 export type Reading = "daily" | "theme" | "premium" | "guide" | "chart" | "newYear";
 export const readingNames = { daily: "오늘의 사주", theme: "주제별 풀이", premium: lifePlans.premium.title, guide: lifePlans.guide.title, chart: "무료 명식표", newYear: NEW_YEAR_TITLE };
 const standardPrice = UNIT_PRICE.toLocaleString("ko-KR");
+const ReadingPreview = dynamic(()=>import("../saju/ReadingPreview"),{
+  loading:()=> <p role="status" className="preview-loading">풀이를 펼치고 있어요…</p>,
+});
 const examples = [
   "오늘 중요한 결정을 내려도 괜찮을까요?", "그 사람은 저를 어떻게 생각할까요?",
   "이번 달에는 어떤 날을 눈여겨볼까요?", "내년에는 어떤 변화가 찾아올까요?",
@@ -284,6 +288,24 @@ export default function HanokHouse(props: Props) {
   const garden = scene === "login";
   const locked = busy || scene === "analyzing";
   const guide = useRef<HTMLDialogElement>(null);
+  const preview = useRef<HTMLDialogElement>(null);
+  const [previewOpen,setPreviewOpen]=useState(false);
+  function openPreview(){
+    preview.current?.showModal();
+    setPreviewOpen(true);
+  }
+  function selectPreview(kind:"theme"|"guide"|"newYear"){
+    preview.current?.close();
+    props.choose(kind);
+    if(kind==="theme"){
+      const index=props.themes.findIndex(t=>t.title==="연애/가족");
+      if(index>=0){
+        props.selectTopic(index);
+        if(!wantsPortrait(props.choice))props.setChoice({category:"연애/가족",focus:"새로운 인연",detail:""});
+      }
+    }
+    move("consult");
+  }
   const [crossing, setCrossing] = useState(false);
   const transition = useRef<number[]>([]);
   const panel = useRef<HTMLDivElement>(null);
@@ -342,6 +364,9 @@ export default function HanokHouse(props: Props) {
             <button className="hk-new-year" onClick={() => { props.choose("newYear"); move("consult"); }} disabled={locked || crossing}>
               <NewYearSun/>{NEW_YEAR_TITLE}<ChevronRight size={18}/>
             </button>
+            <button className="preview-invite" type="button" aria-haspopup="dialog" onClick={openPreview} disabled={locked||crossing}>
+              <BookOpen size={21} aria-hidden="true"/>풀이 미리보기<ChevronRight size={17} aria-hidden="true"/>
+            </button>
             <p><Coin/> {used ? "오늘 받은 풀이와 명식표는 다시 봐도 무료" : member ? "오늘의 사주 하루 1회 무료 · 명식표 무료" : "로그인 없이 오늘의 사주 하루 1회 무료"}</p>
           </div>
         </section>
@@ -364,6 +389,15 @@ export default function HanokHouse(props: Props) {
         </div>
       )}
       {crossing && <div className="hk-doors" aria-hidden="true"><i/><i/></div>}
+      <dialog className="preview-dialog" ref={preview} aria-labelledby="preview-title" onClose={()=>setPreviewOpen(false)}
+        onClick={e=>{if(e.target===e.currentTarget)preview.current?.close();}}>
+        <div className="preview-frame">
+          <header><h2 id="preview-title"><BookOpen size={21} aria-hidden="true"/>풀이 미리보기</h2>
+            <button type="button" aria-label="미리보기 닫기" onClick={()=>preview.current?.close()}><X size={23}/></button>
+          </header>
+          {previewOpen&&<ReadingPreview choose={selectPreview}/>}
+        </div>
+      </dialog>
       <dialog className="hk-guide hk-paper" ref={guide} aria-labelledby="hk-guide-title">
         <button aria-label="안내 닫기" onClick={() => guide.current?.close()}><X size={22}/></button>
         <h2 id="hk-guide-title">사주관 이용 안내</h2>
