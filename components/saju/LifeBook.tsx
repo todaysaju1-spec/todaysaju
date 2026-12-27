@@ -1,22 +1,15 @@
 "use client";
 
 import { useMemo, useState, useRef } from "react";
-import { DECADE_HEADING, CYCLE_HEADING, OUTLOOK_HEADING, splitSajuResultSections, type ResultSection } from "@/lib/saju-result-sections";
-import { bookChapters, sentences } from "@/lib/life-editor";
+import type { ResultSection } from "@/lib/saju-result-sections";
+import { sentences } from "@/lib/life-editor";
+import { archivedChart, paintings, unpackBook } from "@/lib/life-book";
+import { BookDownload, YearMap } from "./BookTools";
+import LifeGuide from "./LifeGuide";
 import type { ReadingChart } from "@/lib/reading-chart";
-import { terms, subjects } from "./LifeGuide";
+import { terms, subjects } from "@/lib/book-terms";
 import ReadingOverview from "./ReadingOverview";
 
-function unpack(text:string,chart?:ReadingChart|null) {
-  const [front,rest=""]=text.split("@@@")[0].split(DECADE_HEADING);
-  const [calendar,extra=""]=rest.split(CYCLE_HEADING);
-  const [life,view=""]=extra.split(OUTLOOK_HEADING);
-  const [yearNote,...years]=splitSajuResultSections(DECADE_HEADING+calendar);
-  const [lifeNote,...cycles]=splitSajuResultSections(CYCLE_HEADING+life);
-  const chapters=bookChapters(front,chart,calendar);
-  const outlook=splitSajuResultSections(view);
-  return {years,yearNote,lifeNote,cycles,chapters,outlook};
-}
 
 export function Paragraphs({body}:{body:string}) {
   const parts=sentences(body);
@@ -39,15 +32,20 @@ function Notes({entry}:{entry:ResultSection}) {
   </div>;
 }
 
-function Essays({entries}:{entries:ResultSection[]}) {
+function Essays({entries,illustrate=false}:{entries:ResultSection[];illustrate?:boolean}) {
   return <>{entries.map((e,i)=><details key={e.id} open={i===0} className="lb-entry">
-    <summary>{e.title}</summary><Paragraphs body={e.body}/>
+    <summary>{e.title}</summary>
+    {illustrate && paintings[i] && <div className="lb-painting" role="img" aria-label={paintings[i][1]}
+      style={{backgroundImage:"url(/book/"+paintings[i][0]+".jpg)",backgroundPosition:"center "+paintings[i][2]+"%"}}/>}
+    <Paragraphs body={e.body}/>
   </details>)}</>;
 }
 
 const pages=["첫 장","생애","10년","분야별","찾기"];
 export default function LifeBook({text,chart}:{text:string;chart?:ReadingChart|null}) {
-  const {years,yearNote,lifeNote,cycles,chapters,outlook}=useMemo(()=>unpack(text,chart),[text,chart]);
+  const content=useMemo(()=>unpackBook(text,chart),[text,chart]);
+  const {years,yearNote,lifeNote,cycles,chapters,outlook}=content;
+  const displayChart=chart??archivedChart(content);
   const [page,setPage]=useState(0);
   const [selected,select]=useState(0);
   const [cycleId,setCycleId]=useState("");
@@ -60,9 +58,12 @@ export default function LifeBook({text,chart}:{text:string;chart?:ReadingChart|n
   const matches=q?[...chapters,...outlook,...years,...cycles].filter(e=>(e.title+e.body).includes(q)):[];
   const go=(i:number)=>{
     setPage(i);
-    if(book.current && book.current.getBoundingClientRect().top<0) book.current.scrollIntoView({block:"start"});
+    requestAnimationFrame(()=>book.current?.scrollIntoView({block:"start"}));
   };
   const focus=years[selected];
+  if(!outlook.length) return <article className="lb">
+    <BookDownload book={content}/><LifeGuide text={text} expanded/><Essays entries={chapters} illustrate/>
+  </article>;
   return <article className="lb" ref={book} aria-label="나의 인생 종합 대사전">
     <nav aria-label="대사전 목차">
       {pages.map((p,i)=><button type="button" key={p} aria-pressed={i===page} onClick={()=>go(i)}>{p}</button>)}
@@ -78,8 +79,10 @@ export default function LifeBook({text,chart}:{text:string;chart?:ReadingChart|n
       </div>
       <h3>십 년의 갈림길</h3>
       {summary && <Paragraphs body={sentences(summary.body).slice(0,3).join(" ")}/>}
+      <BookDownload book={content}/>
+      <YearMap years={years} open={i=>{select(i);go(2);}}/>
       <button className="lb-link" onClick={()=>go(2)}>10년 종합 해설과 연도별 풀이 <b>›</b></button>
-      {chart && <ReadingOverview chart={chart}/>}
+      {displayChart && <ReadingOverview chart={displayChart}/>}
       <button className="lb-link" onClick={()=>go(3)}>기질부터 생활 리듬까지 다섯 장 읽기 <b>›</b></button>
     </>}
     {page===1 && <>
@@ -105,7 +108,7 @@ export default function LifeBook({text,chart}:{text:string;chart?:ReadingChart|n
     </>}
     {page===3 && <>
       <h3>내 삶을 읽는 다섯 장</h3>
-      <Essays entries={chapters}/>
+      <Essays entries={chapters} illustrate/>
     </>}
     {page===4 && <>
       <h3>내 풀이에서 찾기</h3>

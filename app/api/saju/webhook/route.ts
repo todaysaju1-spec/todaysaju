@@ -209,8 +209,18 @@ export async function POST(request: NextRequest) {
     }
     const report = calendar ? attachDecade(edited, calendar.compose()+"\n\n"+comparison) : edited;
     let newTicketCount: number | undefined;
-    if (useTicket) {
-      // 서버가 계산한 장수만큼 잔액이 있을 때만 한 번에 차감한다.
+    let historyId: string | undefined;
+    if (guide) {
+      const {data: saved,error} = await admin.rpc("purchase_life_book",{p_user_id:user.id,p_content:report});
+      if (!error && saved?.balance === -1) {
+        return NextResponse.json({error:"복채가 부족해요."},{status:402});
+      }
+      if (error || !Number.isInteger(saved?.balance) || saved.balance<0 || !saved.id) {
+        return NextResponse.json({error:"대사전 저장을 확인하지 못했어요. 다시 신청하기 전에 마이페이지의 사주 보관함을 확인해 주세요."},{status:503});
+      }
+      newTicketCount=saved.balance;
+      historyId=saved.id;
+    } else if (useTicket) {
       const { data: decrementResult, error: deductError } = await admin.rpc("decrement_ticket_if_available", {
         p_user_id: user.id,
         p_field: "standard_ticket",
@@ -244,7 +254,7 @@ export async function POST(request: NextRequest) {
     const response = NextResponse.json({
       guestProof: user.is_anonymous && !useTicket ? guestProof(user.id) : undefined,
       artwork,
-      receipt, archived,
+      receipt, archived, historyId,
       result_text: needsDailyHeading ? `## 오늘의 한마디\n${text}` : report,
       standardTicket: newTicketCount,
     });

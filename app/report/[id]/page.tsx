@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { createSupabaseAdmin } from "@/lib/supabase-admin";
 import { getCurrentTenantTheme } from "@/lib/tenant-theme";
 import { extractTeaser, stripSuggestedQuestions } from "@/lib/share-teaser";
+import { lifePlans } from "@/lib/ticket-packages";
 
 type HistoryRow = {
   id: string;
@@ -24,6 +25,9 @@ async function getSharedHistoryRow(id: string): Promise<HistoryRow | null> {
       .maybeSingle();
 
     if (error || !data) return null;
+    // Account retention must not extend the lifetime of a public link.
+    if (data.type==="premium" && data.title===lifePlans.guide.title &&
+        Date.now()-Date.parse(data.created_at)>=60*86400000) return null;
     return data as HistoryRow;
   } catch {
     return null;
@@ -71,7 +75,7 @@ export default async function SharedResultPage({
     notFound();
   }
 
-  const displayContent = stripSuggestedQuestions(row.content).replaceAll("**", "");
+  const displayContent = stripSuggestedQuestions(row.content).replaceAll("**", "").replace(/^네 기둥 · .+$/gm,"");
   const formattedDate = new Date(row.created_at).toLocaleDateString("ko-KR", {
     year: "numeric",
     month: "long",

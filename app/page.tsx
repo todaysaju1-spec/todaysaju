@@ -15,7 +15,7 @@ import { artForReading } from "@/lib/reading-highlights";
 import { portraitFor, wantsPortrait } from "@/lib/portrait";
 import LifeGuide from "@/components/saju/LifeGuide";
 import LifeBook from "@/components/saju/LifeBook";
-import { OUTLOOK_HEADING, lifeOverview } from "@/lib/saju-result-sections";
+import { lifeOverview } from "@/lib/saju-result-sections";
 import ArtLibrary from "@/components/saju/ArtLibrary";
 import { artKey, artSelection, type ArtReceipt } from "@/lib/art-library";
 import { normalizeWork, type Work } from "@/lib/reading-story";
@@ -176,7 +176,7 @@ async function loadArtLibrary() {
 }
 
 type SajuWebhookResult =
-  | { ok: true; data: { result_text: string; artwork?: boolean; guestProof?:string; standardTicket?: number } }
+  | { ok: true; data: { result_text: string; historyId?:string; artwork?: boolean; guestProof?:string; standardTicket?: number } }
   | { ok: false; status: number; error: string };
 
 // n8n 웹훅을 브라우저에서 직접 호출하지 않고, 로그인 세션 + 무료/티켓 사용량 검증을 거치는 서버 API를 통해서만 호출합니다.
@@ -954,19 +954,23 @@ const fetchMyHistory = async () => {
   try {
     await fetchMyTickets(user.id);
 
-    const { data, error } = await supabase
-      .from('saju_history')
-      .select('*')
-      .eq('user_id', user.id) 
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      console.error("보관함 불러오기 에러 상세:", error.message || error);
-      alert("데이터베이스 연결 중입니다. 페이지를 새로고침(F5) 후 다시 시도해주세요!");
-    } else {
-      setHistoryList(data || []);
-      setShowHistoryModal(true);
+    const history=()=>supabase.from("saju_history")
+      .select("id,title,type,content,created_at").eq("user_id",user.id)
+      .order("created_at",{ascending:false}).order("id");
+    const recent=await history();
+    if(recent.error)throw recent.error;
+    const all=new Map(recent.data.map(row=>[row.id,row]));
+    // Older books can fall outside the first PostgREST page of routine readings.
+    if(recent.data.length>=1000){
+      for(let i=0; ;i+=100){
+        const batch=await history().eq("type","premium").eq("title",lifePlans.guide.title).range(i,i+99);
+        if(batch.error)throw batch.error;
+        batch.data.forEach(row=>all.set(row.id,row));
+        if(batch.data.length<100)break;
+      }
     }
+    setHistoryList([...all.values()].sort((a,b)=>Number(b.title===lifePlans.guide.title)-Number(a.title===lifePlans.guide.title)));
+    setShowHistoryModal(true);
   } catch (err) {
     console.error("보관함 실행 중 예외 발생:", err);
     alert("보관함을 불러오는 중 오류가 발생했습니다.");
@@ -1660,7 +1664,8 @@ const handlePremiumClick = async (plan: LifePlan) => {
       setSelectedQuestion("");
       setShowResultForm(false);
       const title = plan === "guide" ? lifePlans.guide.title : "인생 사주 · 5냥";
-      saveSajuHistory("premium", title, data.result_text).then((id) => setResultHistoryId(id));
+      if (plan === "guide") setResultHistoryId(data.historyId ?? null);
+      else saveSajuHistory("premium", title, data.result_text).then((id) => setResultHistoryId(id));
     } else {
       alert(webhookResult.error || "서버 통신이 지연되고 있습니다. 다시 시도해주세요.");
       setStep(hanok ? "input" : "result");
@@ -2347,7 +2352,7 @@ const handlePremiumClick = async (plan: LifePlan) => {
       )}
       {/* 👤 [모달] 마이페이지 · 사주 보관함 */}
       {showArtLibrary && isRealUser && <ArtLibrary key={user.id} load={loadArtLibrary} close={() => setShowArtLibrary(false)}/>}
-      {showHistoryModal && hanok && selectedHistory?.type === "premium" && selectedHistory.content?.includes(OUTLOOK_HEADING) ? (
+      {showHistoryModal && selectedHistory?.type === "premium" && selectedHistory.title===lifePlans.guide.title ? (
         <div className="fixed inset-0 z-[100] flex bg-black/85 backdrop-blur-sm">
           <div className="lb-archive hk-paper" role="dialog" aria-modal="true" aria-label="사주 보관함 · 인생 종합 대사전">
             <header>
@@ -2406,11 +2411,11 @@ const handlePremiumClick = async (plan: LifePlan) => {
               <div className="flex items-center gap-2">
                 <h4 className="text-sm font-bold text-[var(--text-body)]">🗂️ 사주 보관함</h4>
                 <span className="text-[10px] text-red-400 bg-red-400/10 px-2 py-0.5 rounded-md border border-red-400/20">
-                  ⚠️ 60일 후 자동 삭제
+                  대사전 장기 보관
                 </span>
               </div>
               <p className="text-[11px] text-[var(--text-muted)] mt-1 break-keep">
-                분석된 운세 결과는 이곳에 안전하게 보관됩니다.
+                인생 종합 대사전은 탈퇴 전까지 다시 읽고 PDF로 저장할 수 있어요. 다른 풀이와 공유 링크는 60일간 유지돼요.
               </p>
             </div>
 
@@ -2457,7 +2462,7 @@ const handlePremiumClick = async (plan: LifePlan) => {
                         </span>
                       </div>
                       <p className="text-xs text-[var(--text-muted)] line-clamp-2 leading-relaxed">
-                        {item.content}
+                        {item.type==="premium" && item.title===lifePlans.guide.title ? "장기 보관 · 대사전 펼치기 및 PDF 저장 ›" : item.content}
                       </p>
                     </div>
                   ))

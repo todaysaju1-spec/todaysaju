@@ -53,10 +53,10 @@ export function bookChapters(front:string, chart?:ReadingChart|null, calendar=""
     const year=title.match(/^\d{4}년/)?.[0];
     const relation=body.match(/태어난 날의 . 글자와 이번 (.)의 관계를 ‘(충|육합)’/);
     if(!year || !relation || !branch) return [];
-    return [year+"에는 "+branch+"와 "+relation[1]+"의 "+relation[2]+"을 관계를 돌아보는 단서로 삼아 보세요. "+
+    return [year+"에는 두 글자 "+branch+"·"+relation[1]+"의 관계를 ‘"+relation[2]+"’으로 읽어요. "+
       (relation[2]==="충"?"가족과 휴일 계획이 엇갈리면, 각자 포기하기 어려운 시간 하나를 먼저 정하고 남은 시간에 함께할 일을 고르세요.":"두 사람이 함께 해 보고 싶은 일을 한 가지씩 적고, 둘 다 편한 날짜에 한 시간만 먼저 해 보세요.")];
   }).slice(0,2);
-  const intro=stem && branch && element ? "태어난 날의 두 글자 "+stem+branch+"에서 아래 글자 "+branch+"("+element+")는 가까운 관계를 살피는 자리예요. "+actions[element] : "가까운 사이일수록 상대가 어떤 도움을 바라는지 먼저 물어보세요.";
+  const intro=stem && branch && element ? "태어난 날의 두 글자 "+stem+branch+"에서 가까운 관계를 살피는 자리는 아래 글자 "+branch+"("+element+")입니다. "+actions[element] : "가까운 사이일수록 상대가 어떤 도움을 바라는지 먼저 물어보세요.";
   return titles.map((title,i)=>{
     const group=entries.filter(e=>chapterIndex(e.title)===i);
     const body=i===3 ? [intro,...examples,"연인이나 가족이 힘든 하루를 이야기하면 “오늘은 그냥 들어 줄까, 같이 방법을 찾아볼까?”라고 건네 보세요. 일주일 후에는 어떤 대화에서 서로의 말을 덜 끊었는지 돌아보세요."].join(" ")

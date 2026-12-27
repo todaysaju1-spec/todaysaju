@@ -64,6 +64,7 @@ export function lifeCalendar(input: unknown, unknownHour: boolean, now = new Dat
       ].filter(Boolean).join("\n");
     });
     return [DECADE_HEADING,
+      "네 기둥 · "+[unknownHour?"미상":result.pillars.hour,result.pillars.day,result.pillars.month,result.pillars.year].join(" "),
       "태어난 날의 윗글자 "+result.dayStem+"과 각 해의 두 글자를 비교했어요. 위 글자는 주제, 아래 글자는 생활에서 돌아볼 기준으로 읽었어요. 해의 경계는 입춘으로 봅니다. 그해 지지와 육합 또는 충을 이루는 두 달은 양력 15일을 기준으로 골랐습니다. 월주는 절기에 바뀌며 길흉을 예고하지 않아요."+
         (unknownHour?" 출생 시각을 몰라 절기와 대운 경계는 달라질 수 있어요.":""),
       ...chapters,cycleNotes(result,start,!unknownHour)].join("\n\n");
