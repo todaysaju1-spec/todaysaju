@@ -19,25 +19,25 @@ function signature(expires: string) {
   return createHmac("sha256", key).update("saju:artwork:v1:" + expires).digest("base64url");
 }
 
-export function artworkPass(annual = false) {
+export function artworkPass(annual = false, portrait?: string) {
   const expires = String(Date.now() + ART_TTL_SECONDS * 1000);
-  return expires + "." + signature(annual ? "2027:" + expires : expires);
+  return expires + "." + signature(portrait ? "portrait:" + portrait + ":" + expires : annual ? "2027:" + expires : expires);
 }
 
-export function allowsArtwork(pass?: string, annual = false) {
+export function allowsArtwork(pass?: string, annual = false, portrait?: string) {
   if (!pass || !/^\d{13}\.[\w-]{43}$/.test(pass)) return false;
   const [expires, value] = pass.split(".");
-  return Number(expires) > Date.now() && timingSafeEqual(Buffer.from(value), Buffer.from(signature(annual ? "2027:" + expires : expires)));
+  return Number(expires) > Date.now() && timingSafeEqual(Buffer.from(value), Buffer.from(signature(portrait ? "portrait:" + portrait + ":" + expires : annual ? "2027:" + expires : expires)));
 }
 
 function proof(owner: string, item: ArtRecord) {
   return signature(JSON.stringify(["collection", owner, artKey(item), item.date]));
 }
 
-export function issueReceipt(owner: string, raw: unknown, annual: boolean): ArtReceipt | undefined {
+export function issueReceipt(owner: string, raw: unknown, annual: boolean, includePortrait = false): ArtReceipt | undefined {
   if (!validSelection(raw)) return;
   const { art, season, letter, verse, wish } = raw;
-  const item = { art, season, letter, verse, wish, annual, date: new Date().toISOString() };
+  const item = { art, season, letter, verse, wish, annual, portrait: includePortrait ? raw.portrait : undefined, date: new Date().toISOString() };
   return { item, proof: proof(owner, item) };
 }
 

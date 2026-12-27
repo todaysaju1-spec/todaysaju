@@ -4,6 +4,8 @@ import { createSupabaseAdmin } from "@/lib/supabase-admin";
 import { hasNewYearReport, NEW_YEAR, NEW_YEAR_TITLE } from "@/lib/new-year-reading";
 import { withReadingGuidance } from "@/lib/reading-guidance";
 import { ANNUAL_COOKIE, ART_COOKIE, ART_PATH, ART_TTL_SECONDS, artworkPass, includesArtwork, issueReceipt } from "@/lib/artwork-access";
+import { wantsPortrait } from "@/lib/portrait";
+import { normalizeChoice } from "@/lib/topic-options";
 import { artKey } from "@/lib/art-library";
 import { ticketCost } from "@/lib/ticket-packages";
 import { categoryOf, measure } from "@/lib/consultation-metrics";
@@ -80,7 +82,6 @@ export async function POST(request: NextRequest) {
       action === "follow_up" ||
       (action === "analyze_saju" && body.useTicket === true);
     const newYear = action === "menu_click" && body.category === NEW_YEAR_TITLE;
-    let ticketField: "standard_ticket" | "premium_ticket" | null = null;
     let ticketAmount = 0;
 
     if (action === "analyze_saju" && !useTicket) {
@@ -111,7 +112,7 @@ export async function POST(request: NextRequest) {
       // 여기서 통과했다고 해서 차감이 보장되는 건 아니다 — 최종 방어선은 아래쪽 RPC 호출이다.
       const { data: profile, error: profileError } = await admin
         .from("user_profiles")
-        .select("standard_ticket, premium_ticket")
+        .select("standard_ticket")
         .eq("id", user.id)
         .single();
 
@@ -119,22 +120,24 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "프로필 조회 중 오류가 발생했습니다." }, { status: 500 });
       }
 
-      const cost = ticketCost(action === "premium_saju", newYear, profile.premium_ticket);
-      ticketField = cost.legacy ? "premium_ticket" : "standard_ticket";
+      const cost = ticketCost(action === "premium_saju", newYear);
       ticketAmount = cost.amount;
       if ((newYear || action === "premium_saju") && body.confirmedCost !== ticketAmount) {
         return NextResponse.json({error:"이용권 정보가 변경됐어요. 새로고침 후 사용 수량을 다시 확인해 주세요."},{status:409});
       }
-      if ((profile[ticketField] || 0) < ticketAmount) {
+      if ((profile.standard_ticket || 0) < ticketAmount) {
         return NextResponse.json({ error: "이용권이 부족합니다." }, { status: 402 });
       }
     }
 
+    const category = action === "menu_click" && typeof body.category === "string" ? body.category : "";
+    const choice = normalizeChoice(category, body.topicChoice);
     const n8nPayload: Record<string, unknown> = {
       action,
       name: body.name,
       sajuData: action === "follow_up" ? body.sajuData
-        : withReadingGuidance(body.sajuData, newYear, body.unknownHour === true, body.work, useTicket),
+        : withReadingGuidance(body.sajuData, newYear, body.unknownHour === true, body.work, useTicket,
+            category, choice),
       maritalStatus: body.maritalStatus,
       hasChildren: body.hasChildren,
       question: body.question,
@@ -178,11 +181,11 @@ export async function POST(request: NextRequest) {
     }
 
     let newTicketCount: number | undefined;
-    if (ticketField) {
+    if (useTicket) {
       // 서버가 계산한 장수만큼 잔액이 있을 때만 한 번에 차감한다.
       const { data: decrementResult, error: deductError } = await admin.rpc("decrement_ticket_if_available", {
         p_user_id: user.id,
-        p_field: ticketField,
+        p_field: "standard_ticket",
         p_amount: ticketAmount,
       });
 
@@ -199,7 +202,7 @@ export async function POST(request: NextRequest) {
     // Occasionally the model starts directly with the opening paragraph, omitting its heading.
     const needsDailyHeading = action === "analyze_saju" && !main.startsWith("#") && main.includes("\n## 일과 금전");
     const artwork = includesArtwork(action, newTicketCount);
-    const receipt = artwork ? issueReceipt(user.id, body.artSelection, newYear) : undefined;
+    const receipt = artwork ? issueReceipt(user.id, body.artSelection, newYear, wantsPortrait(choice)) : undefined;
     let archived = false;
     if (receipt) {
       // A collection outage must not turn a completed debit into a failed reading.
@@ -215,8 +218,7 @@ export async function POST(request: NextRequest) {
       artwork,
       receipt, archived,
       result_text: needsDailyHeading ? `## 오늘의 한마디\n${text}` : text,
-      standardTicket: ticketField === "standard_ticket" ? newTicketCount : undefined,
-      premiumTicket: ticketField === "premium_ticket" ? newTicketCount : undefined,
+      standardTicket: newTicketCount,
     });
     if (artwork) {
       const options = {
@@ -224,6 +226,8 @@ export async function POST(request: NextRequest) {
         path: ART_PATH, maxAge: ART_TTL_SECONDS,
       };
       response.cookies.set(ART_COOKIE, artworkPass(), options);
+      const portrait = receipt?.item.portrait;
+      if (portrait) response.cookies.set("saju_face_" + portrait, artworkPass(false, portrait), options);
       if (newYear) response.cookies.set(ANNUAL_COOKIE, artworkPass(true), options);
     }
     return response;

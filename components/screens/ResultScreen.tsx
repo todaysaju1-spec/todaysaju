@@ -184,6 +184,7 @@ export default function ResultScreen({
                 <textarea className="mt-3 block w-full rounded-lg border border-[var(--border-default)] p-3 font-normal" rows={3}
                   value={draft} onChange={e => setDraft(e.target.value)} maxLength={200} placeholder="궁금한 점을 직접 적어 주세요."/>
               </label>
+              <p className="mt-2 text-sm leading-relaxed">{chart?.artwork ? "추가 질문은 처음 고른 두 그림과 함께 이어가요." : "추가 질문에는 그림이 포함되지 않아요."}</p>
               <button className="mt-2 w-full rounded-lg bg-[var(--brand-primary)] px-2 py-3 text-sm text-[var(--text-on-brand)] disabled:opacity-50"
                 disabled={!draft.trim() || isAnyActionLoading}>추가 질문하기 · 복채 한 냥</button>
             </form>
@@ -230,6 +231,11 @@ export default function ResultScreen({
               <div className="text-[var(--text-muted)] text-base md:text-lg leading-relaxed tracking-wide whitespace-pre-wrap">
                 {followUpResult}
               </div>
+
+              {hanok && chart?.artwork && <button type="button" className="hk-library-link"
+                onClick={() => document.getElementById("reading-pair")?.focus()}>
+                이번 상담의 두 그림 다시 보기 <span aria-hidden="true">↑</span>
+              </button>}
 
               {/* 👇 새로 생성된 버튼들이 결과창 맨 밑에 뜹니다! 👇 */}
               {suggestedQuestions.length > 0 && <div className="mt-6 pt-4 border-t border-[var(--brand-primary)]/20">

@@ -231,25 +231,19 @@ export default function AdminDashboard() {
     setLoadingUsers(false);
   };
 
-  // 🌟 [추가됨] 관리자가 임의로 회원의 티켓(복채/프리미엄)을 직접 수정/지급하는 함수
-  const handleUpdateTickets = async (userId: string, currentStandard: number, currentPremium: number, userName: string) => {
+  const handleUpdateTickets = async (userId: string, currentStandard: number, userName: string) => {
     const newStd = prompt(`[${userName}]님의 변경할 '복채' 총 개수를 입력하세요:`, String(currentStandard || 0));
     if (newStd === null) return;
 
-    const newPrm = prompt(`[${userName}]님의 변경할 '기존 프리미엄' 총 개수를 입력하세요:`, String(currentPremium || 0));
-    if (newPrm === null) return;
-
-    const parsedStd = parseInt(newStd, 10);
-    const parsedPrm = parseInt(newPrm, 10);
-
-    if (isNaN(parsedStd) || isNaN(parsedPrm)) {
+    const parsedStd = Number(newStd);
+    if (!newStd.trim() || !Number.isSafeInteger(parsedStd) || parsedStd < 0) {
       alert("❌ 올바른 숫자를 입력해 주세요.");
       return;
     }
 
     const res = await adminFetch("/api/admin/users", {
       method: "PATCH",
-      body: JSON.stringify({ userId, standardTicket: parsedStd, premiumTicket: parsedPrm }),
+      body: JSON.stringify({ userId, standardTicket: parsedStd }),
     });
 
     if (!res) return;
@@ -377,7 +371,6 @@ export default function AdminDashboard() {
       const conversionRate = totalUsers > 0 ? (uniquePayingUsers / totalUsers) * 100 : 0;
       const totalSajuCount = history.length;
       const totalStandard = users.reduce((sum: number, u: any) => sum + (u.standard_ticket || 0), 0);
-      const totalPremium = users.reduce((sum: number, u: any) => sum + (u.premium_ticket || 0), 0);
 
       const packageMap: Record<string, { count: number; revenue: number; label: string }> =
         Object.fromEntries(STANDARD_PACKAGES.map(pkg=>[pkg.id,{count:0,revenue:0,label:pkg.label}]));
@@ -416,7 +409,6 @@ export default function AdminDashboard() {
         totalSajuCount,
         totalUsers,
         totalStandard,
-        totalPremium,
         packageFunnels,
         dailyStats,
       });
@@ -681,13 +673,11 @@ export default function AdminDashboard() {
                         <td className="p-4">
                           <span className="text-sm font-bold text-white">
                             복채 <span className="text-[#edbd79]">{u.standard_ticket || 0}</span>냥
-                            <span className="text-gray-500 mx-1.5">|</span>
-                            👑 프리미엄 <span className="text-[#edbd79]">{u.premium_ticket || 0}</span>장
                           </span>
                         </td>
                         <td className="p-4 text-center">
                           <button
-                            onClick={() => handleUpdateTickets(u.id, u.standard_ticket, u.premium_ticket, u.display_name)}
+                            onClick={() => handleUpdateTickets(u.id, u.standard_ticket, u.display_name)}
                             className="bg-gradient-to-r from-[#edbd79] to-[#F0D060] text-[#22150a] px-4 py-2 rounded-lg text-xs font-bold hover:shadow-[0_0_15px_rgba(212,175,55,0.4)] transition-all cursor-pointer"
                           >
                             잔여 이용권 수정
@@ -770,11 +760,8 @@ export default function AdminDashboard() {
                       <p className="text-xs text-gray-400">유저 보유 티켓</p>
                     </div>
                     <p className="text-xl font-black text-white leading-snug">
-                      <span className="text-gray-300">S {stats.totalStandard}</span>
-                      <span className="text-gray-600 mx-1">/</span>
-                      <span className="text-[#FACC15]">P {stats.totalPremium}</span>
+                      <span className="text-[#FACC15]">복채 {stats.totalStandard}냥</span>
                     </p>
-                    <p className="text-[10px] text-gray-500 mt-1">복채 / 프리미엄</p>
                   </div>
                 </div>
 

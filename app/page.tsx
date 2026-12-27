@@ -10,7 +10,10 @@ import { safeGetItem, safeGetJSON, safeSetJSON, safeSetItem, safeSessionGetItem,
 import { getPartnerWebhookFields, hasPartnerBirthInput } from "@/lib/partner-saju-payload";
 import { calculateSajuFromUserInfo } from "@/lib/saju-dashboard-utils";
 import { readingChart, type ReadingChart } from "@/lib/reading-chart";
-import { wishForReading } from "@/lib/reading-highlights";
+import { normalizeChoice, topicOptions, type TopicChoice } from "@/lib/topic-options";
+import { artForReading } from "@/lib/reading-highlights";
+import { portraitFor, wantsPortrait } from "@/lib/portrait";
+import LifeGuide from "@/components/saju/LifeGuide";
 import ArtLibrary from "@/components/saju/ArtLibrary";
 import { artKey, artSelection, type ArtReceipt } from "@/lib/art-library";
 import { normalizeWork, type Work } from "@/lib/reading-story";
@@ -52,12 +55,16 @@ type GuestReading = {
   day:string;
 };
 type ConsultationDraft = {
+  choice?: TopicChoice;
   work?: Work;
   reading: Reading; topic: number; question: string; savedAt: number;
   guestReading?:GuestReading;
   followUp?:string;
   resumeResult?:boolean;
 };
+function makeConsultationDraft(draft: Omit<ConsultationDraft, "savedAt">): ConsultationDraft {
+  return { ...draft, savedAt: Date.now() };
+}
 // 이용권이 부족해서 결제 화면으로 이동했다가 (특히 모바일 리디렉션 결제 후) 돌아왔을 때
 // 원래 보고 있던 결과 화면과 하려던 질문을 복원하기 위한 스냅샷 키.
 const PENDING_RESULT_SNAPSHOT_KEY = "todaysaju_pending_result_snapshot";
@@ -166,7 +173,7 @@ async function loadArtLibrary() {
 }
 
 type SajuWebhookResult =
-  | { ok: true; data: { result_text: string; artwork?: boolean; guestProof?:string; standardTicket?: number; premiumTicket?: number } }
+  | { ok: true; data: { result_text: string; artwork?: boolean; guestProof?:string; standardTicket?: number } }
   | { ok: false; status: number; error: string };
 
 // n8n 웹훅을 브라우저에서 직접 호출하지 않고, 로그인 세션 + 무료/티켓 사용량 검증을 거치는 서버 API를 통해서만 호출합니다.
@@ -208,28 +215,41 @@ export default function TodaySajuLanding() {
   const [step, setStep] = useState<Scene>("login");
   const [reading, setReading] = useState<Reading>("daily");
   const [topic, setTopic] = useState(4);
-  const [questionDraft, setQuestionDraft] = useState("");
+  const [questionsByTopic, setQuestionsByTopic] = useState<Record<string, string>>({});
+  const draftKey = reading === "theme" ? String(topic) : reading;
+  const questionDraft = questionsByTopic[draftKey] ?? "";
+  const setQuestionDraft = (value: string, key = draftKey) =>
+    setQuestionsByTopic(previous => ({ ...previous, [key]: value }));
   const [showArtLibrary, setShowArtLibrary] = useState(false);
-  const readingArt = (result: SajuResult, category = "") => hanok ? artSelection(
-    readingChart(result, userInfo.isTimeKnown && userInfo.hour !== "99", false, work, true),
-    wishForReading(category, questionDraft, work),
-  ) : undefined;
-  const [work, setWork] = useState<Work>({});
-  const consultationDraft = (): ConsultationDraft => ({
-    reading, topic, work, question: questionDraft, savedAt: Date.now(),
-  });
+  const [storedWork, setWork] = useState<Work>({});
+  const [storedChoice, setChoice] = useState<TopicChoice>();
+  const category = reading === "theme" ? FORTUNE_MENU_ITEMS[topic].title : "";
+  const choice = normalizeChoice(category, storedChoice);
+  const work = topicOptions(category) ? {} : storedWork;
+  const readingArt = (result: SajuResult, category = "오늘의 사주") => {
+    if (!hanok) return;
+    const topic = artForReading(category, questionDraft, work, choice);
+    const chart = readingChart(result, userInfo.isTimeKnown && userInfo.hour !== "99", false, work, true);
+    return artSelection({ ...chart, ...topic, portrait: category === choice.category ? portraitFor(chart, choice) : undefined }, topic.wish);
+  };
+  const consultation = { reading, topic, work, choice, question: questionDraft };
   function restoreConsultation(draft?: ConsultationDraft | null) {
     if (!draft || Date.now() - draft.savedAt > 30 * 60 * 1000) return;
     if (["daily", "theme", "premium", "newYear"].includes(draft.reading)) setReading(draft.reading);
     if (Number.isInteger(draft.topic) && FORTUNE_MENU_ITEMS[draft.topic]) setTopic(draft.topic);
-    if (typeof draft.question === "string") setQuestionDraft(draft.question.slice(0, 200));
+    if (typeof draft.question === "string") {
+      const key = draft.reading === "theme" ? String(draft.topic) : draft.reading;
+      setQuestionsByTopic({[key]: draft.question.slice(0, 200)});
+    }
     setWork(normalizeWork(draft.work));
+    setChoice(draft.choice);
   }
   const navigateHouse = (next: Scene) => {
     if (next === "consult" && reading === "chart") setReading("daily");
     if (next === "login") {
-      setQuestionDraft("");
+      setQuestionsByTopic({});
       setWork({});
+      setChoice(undefined);
       setReading("daily");
     }
     setStep(next);
@@ -249,7 +269,6 @@ export default function TodaySajuLanding() {
   });
   const [user, setUser] = useState<any>(null);
   const [standardTicket, setStandardTicket] = useState(0);
-  const [premiumTicket, setPremiumTicket] = useState(0);
   const [hasUsedDailyFree, setHasUsedDailyFree] = useState(false);
   const [showChargeModal, setShowChargeModal] = useState(false);
   const [loadingText, setLoadingText] = useState("명식(命式)을 세우고 타고난 기운의 흐름을 짚어보고 있습니다.\n(예상 소요 시간: 1~2분)");
@@ -315,9 +334,11 @@ const [isFollowUpLoading, setIsFollowUpLoading] = useState(false);
 const [suggestedQuestions, setSuggestedQuestions] = useState<string[]>([]);
 const displayReading = (text: string, result?: SajuResult, options?: { yearly?: boolean; artwork?: boolean; category?: string;free?:boolean }) => {
   setFreeResult(options?.free===true);
-  setResultChart(result ? {
-    ...readingChart(result, userInfo.isTimeKnown && userInfo.hour !== "99", options?.yearly, work, options?.artwork === true),
-    wish: options?.artwork ? wishForReading(options.category ?? "", questionDraft, work) : undefined,
+  const chart = result && readingChart(result, userInfo.isTimeKnown && userInfo.hour !== "99", options?.yearly, work, options?.artwork === true);
+  setResultChart(chart ? {
+    ...chart,
+    ...(options?.artwork && artForReading(options.category ?? "오늘의 사주", questionDraft, work, choice)),
+    portrait: options?.category === choice.category ? portraitFor(chart, choice) : undefined,
   } : null);
   const [main, next = ""] = text.split("@@@");
   setSajuResultText(main.trim());
@@ -389,9 +410,9 @@ const [passwordInput, setPasswordInput] = useState("");
   const [showSajuDashboard, setShowSajuDashboard] = useState(false);
   const [dashboardSajuResult, setDashboardSajuResult] = useState<SajuResult | null>(null);
 
-  const pendingCost = ticketCost(pendingPayment?.type === "premium", pendingPayment?.payload?.title === NEW_YEAR_TITLE, premiumTicket);
-  const pendingBalance = pendingCost.legacy ? premiumTicket : standardTicket;
-  const chargeCost = ticketCost(chargeModalIntent?.type === "premium", chargeModalIntent?.payload?.title === NEW_YEAR_TITLE, premiumTicket);
+  const pendingCost = ticketCost(pendingPayment?.type === "premium", pendingPayment?.payload?.title === NEW_YEAR_TITLE);
+  const pendingBalance = standardTicket;
+  const chargeCost = ticketCost(chargeModalIntent?.type === "premium", chargeModalIntent?.payload?.title === NEW_YEAR_TITLE);
   const shortage = chargeModalIntent ? Math.max(0, chargeCost.amount - standardTicket) : 0;
   // (기존 코드) 꼬리질문 상태 아래나 편한 곳에 추가해 주세요!
   const [showResultForm, setShowResultForm] = useState(false); // 👈 결과창 접이식 폼 스위치
@@ -505,13 +526,12 @@ const [passwordInput, setPasswordInput] = useState("");
   const fetchMyTickets = async (userId: string) => {
     const { data } = await supabase
       .from("user_profiles")
-      .select("standard_ticket, premium_ticket")
+      .select("standard_ticket")
       .eq("id", userId)
       .single();
 
     if (data && userId===currentAccount.current) {
       setStandardTicket(data.standard_ticket ?? 0);
-      setPremiumTicket(data.premium_ticket ?? 0);
     }
   };
 
@@ -669,7 +689,6 @@ useEffect(() => {
     if(currentAccount.current!==id) {
       currentAccount.current=id;
       setStandardTicket(0);
-      setPremiumTicket(0);
       setHasUsedDailyFree(false);
       continuedReading.current=null;
     }
@@ -814,7 +833,7 @@ const handleLogout = async () => {
 };
 
 const WITHDRAW_CONFIRM_MESSAGE =
-  "⚠️ 정말 회원 탈퇴하시겠습니까?\n\n• 보유 중인 복채/프리미엄 티켓이 모두 소멸됩니다.\n• 저장된 사주 보관함 내역이 초기화됩니다.\n• 탈퇴 후 재가입하셔도 기존 티켓은 복구되지 않습니다.\n\n정말 탈퇴를 진행하시려면 [확인]을 눌러주세요.";
+  "⚠️ 정말 회원 탈퇴하시겠습니까?\n\n• 보유 중인 복채가 모두 소멸됩니다.\n• 저장된 사주 보관함 내역이 초기화됩니다.\n• 탈퇴 후 재가입하셔도 기존 티켓은 복구되지 않습니다.\n\n정말 탈퇴를 진행하시려면 [확인]을 눌러주세요.";
 
 const handleWithdraw = async () => {
   if (!isRealUser) return;
@@ -849,7 +868,6 @@ const handleWithdraw = async () => {
     setSelectedHistory(null);
     setHistoryList([]);
     setStandardTicket(0);
-    setPremiumTicket(0);
     setStep("login");
     router.replace("/");
   } catch (err) {
@@ -962,7 +980,7 @@ const fetchMyHistory = async () => {
       return false;
     }
     if (hanok) {
-      const draft = consultationDraft();
+      const draft = makeConsultationDraft(consultation);
       if(user?.is_anonymous && freeResult && sajuResultText){
         draft.guestReading={text:sajuResultText,questions:suggestedQuestions,chart:resultChart,
           reportId:resultHistoryId,info:userInfo,day:getKSTDayBounds().kstDateStr};
@@ -1073,7 +1091,7 @@ const fetchMyHistory = async () => {
     if (chargeModalIntent) {
       const snapshot: PendingResultSnapshot = {
         free: freeResult,
-        consultation: hanok && step === "input" && reading !== "chart" ? consultationDraft() : undefined,
+        consultation: hanok && step === "input" && reading !== "chart" ? makeConsultationDraft(consultation) : undefined,
         sajuResultText,
         chart: resultChart,
         suggestedQuestions,
@@ -1189,7 +1207,6 @@ const fetchMyHistory = async () => {
       }
 
       setStandardTicket(confirmJson.standardTicket);
-      setPremiumTicket(confirmJson.premiumTicket);
 
       alert(`${selectedPackage.label} · ${selectedPackage.tickets}냥 충전이 완료되었습니다.`);
       trackEvent("payment_succeeded", { category: selectedPackage.category, tickets: selectedPackage.tickets });
@@ -1218,7 +1235,7 @@ const fetchMyHistory = async () => {
 // 다시 "이용권 사용하시겠습니까?" 확인창으로 자연스럽게 이어지게 한다.
 const openChargeModalFor = (intent: { type: string; title?: string; payload?: unknown } | null) => {
   trackEvent("charge_modal_opened", { intent: intent?.type ?? "generic" });
-  const cost = ticketCost(intent?.type === "premium", intent?.title === NEW_YEAR_TITLE, premiumTicket);
+  const cost = ticketCost(intent?.type === "premium", intent?.title === NEW_YEAR_TITLE);
   const needed = Math.max(1, cost.amount - standardTicket);
   setSelectedPackage(packageForShortage(needed));
   setChargeModalIntent(intent);
@@ -1536,8 +1553,9 @@ const handleFollowUp = async (question: string) => {
       // 5. 서버 API로 전송 (action: menu_click) — 서버가 티켓 차감 + n8n 호출을 함께 처리
       const webhookResult = await callSajuWebhook({
         action: "menu_click",
-        confirmedCost: ticketCost(false, newYear, premiumTicket).amount,
+        confirmedCost: ticketCost(false, newYear).amount,
         artSelection: readingArt(sajuResult, title),
+        topicChoice: hanok && topicOptions(title) ? choice : undefined,
         work: hanok ? work : undefined,
         unknownHour: !userInfo.isTimeKnown || userInfo.hour === "99",
         question: hanok ? questionDraft.trim() || undefined : undefined,
@@ -1546,7 +1564,7 @@ const handleFollowUp = async (question: string) => {
         category: title,
         maritalStatus: userInfo.maritalStatus,
         hasChildren: userInfo.hasChildren,
-        partnerFields: newYear ? undefined : getPartnerWebhookFields(partnerInfo),
+        partnerFields: newYear || wantsPortrait(choice) ? undefined : getPartnerWebhookFields(partnerInfo),
       });
 
       if (webhookResult.ok) {
@@ -1562,7 +1580,7 @@ const handleFollowUp = async (question: string) => {
         setFollowUpResult("");
         setSelectedQuestion("");
         setShowResultForm(false);
-        saveSajuHistory("menu", title, data.result_text).then((id) => setResultHistoryId(id));
+        saveSajuHistory("menu", wantsPortrait(choice) && title === choice.category ? "미래의 인연 얼굴 · 연애 풀이" : title, data.result_text).then((id) => setResultHistoryId(id));
       } else {
         alert(webhookResult.error || "서버 통신이 지연되고 있습니다. 다시 시도해주세요.");
         setStep(hanok ? "input" : "result");
@@ -1609,11 +1627,11 @@ const handlePremiumClick = async () => {
     const llmFriendlyData = sajuResult.toCompact();
     const partnerFields = getPartnerWebhookFields(partnerInfo);
 
-    // 4. 서버 API로 프리미엄 노드 호출 — 서버가 프리미엄 티켓 차감 + n8n 호출을 함께 처리
+    // 4. 서버 API로 프리미엄 노드 호출 — 서버가 복채 차감 + n8n 호출을 함께 처리
     const webhookResult = await callSajuWebhook({
       action: "premium_saju",
-      confirmedCost: ticketCost(true, false, premiumTicket).amount,
-      artSelection: readingArt(sajuResult),
+      confirmedCost: ticketCost(true, false).amount,
+      artSelection: readingArt(sajuResult, "인생 사주"),
       work: hanok ? work : undefined,
       unknownHour: !userInfo.isTimeKnown || userInfo.hour === "99",
       question: hanok ? questionDraft.trim() || undefined : undefined,
@@ -1626,13 +1644,10 @@ const handlePremiumClick = async () => {
 
     if (webhookResult.ok) {
       const data = webhookResult.data;
-      displayReading(data.result_text, sajuResult, { artwork: data.artwork });
+      displayReading(data.result_text, sajuResult, { artwork: data.artwork, category: "인생 사주" });
       setStep("result");
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if (typeof data.standardTicket === "number") setStandardTicket(data.standardTicket);
-      if (typeof data.premiumTicket === "number") {
-        setPremiumTicket(data.premiumTicket);
-      }
       setResultHistoryId(null);
       setFollowUpHistory([]);
       setFollowUpResult("");
@@ -1769,7 +1784,7 @@ const handlePremiumClick = async () => {
       return;
     }
 
-    setPendingPayment({ type: "menu", title: item.title, payload: item });
+    setPendingPayment({ type: "menu", title: wantsPortrait(choice) && item.title === choice.category ? "미래의 인연 얼굴 · 연애 풀이" : item.title, payload: item });
   };
 
   const handleDashboardMenuSelect = (menuTitle: string) => {
@@ -1795,7 +1810,7 @@ const handlePremiumClick = async () => {
 
     const item = FORTUNE_MENU_ITEMS.find((m) => m.title === menuTitle);
     if (item && !item.isFree) {
-      setPendingPayment({ type: "menu", title: item.title, payload: item });
+      setPendingPayment({ type: "menu", title: wantsPortrait(choice) && item.title === choice.category ? "미래의 인연 얼굴 · 연애 풀이" : item.title, payload: item });
     }
   };
 
@@ -1816,7 +1831,7 @@ const handlePremiumClick = async () => {
       showToast("생년월일 아래에서 변환된 양력 날짜를 확인하고 적용해 주세요.", "info");
       return;
     }
-    if (reading !== "chart" && reading !== "newYear" && partnerInfo.birth && partnerInfo.calendarType === "음력") {
+    if (reading !== "chart" && reading !== "newYear" && !wantsPortrait(choice) && partnerInfo.birth && partnerInfo.calendarType === "음력") {
       setShowPartner(true);
       showToast("선택 정보에서 상대방의 음력 생일을 양력으로 변환해 주세요.", "info");
       return;
@@ -1843,8 +1858,8 @@ const handlePremiumClick = async () => {
   const actionLabels = {
     newYear: `${NEW_YEAR_TITLE} · 복채 세 냥`,
     daily: hasUsedDailyFree ? "오늘의 사주 새로 풀이 · 복채 한 냥" : "오늘의 사주 무료로 보기",
-    theme: "주제별 풀이 · 복채 한 냥",
-    premium: "인생 사주 · " + ticketCost(true, false, premiumTicket).label,
+    theme: wantsPortrait(choice) ? "인연 얼굴과 연애 풀이 · 복채 한 냥" : FORTUNE_MENU_ITEMS[topic].title + " · 복채 한 냥",
+    premium: "인생 사주 · " + ticketCost(true, false).label,
     chart: "무료 명식표 펼치기",
   };
   const screen = (
@@ -1870,7 +1885,7 @@ const handlePremiumClick = async () => {
           onSavePartnerInfo={handleSavePartnerInfo}
           onAnalyze={hanok ? startReading : handleFreeAnalyzeClick}
           chartOnly={hanok && reading === "chart"}
-          hidePartner={hanok && reading === "newYear"}
+          hidePartner={hanok && (reading === "newYear" || wantsPortrait(choice))}
           actionLabel={hanok ? actionLabels[reading] : undefined}
         />
       )}
@@ -1891,7 +1906,8 @@ const handlePremiumClick = async () => {
               const index=FORTUNE_MENU_ITEMS.findIndex(item=>item.title===title);
               if(index<1)return;
               setTopic(index);
-              setQuestionDraft(question);
+              setChoice(undefined);
+              setQuestionDraft(question, String(index));
               setReading("theme");
               setSelectedQuestion("");
               navigateHouse("consult");
@@ -1899,7 +1915,7 @@ const handlePremiumClick = async () => {
             } : undefined}
             openArtLibrary={() => setShowArtLibrary(true)}
             chart={resultChart}
-            readingTitle={hanok && reading === "newYear" ? NEW_YEAR_TITLE : undefined}
+            readingTitle={hanok && reading === "newYear" ? NEW_YEAR_TITLE : resultChart?.artVerse === "인생" ? "인생 사주" : undefined}
             tenantTheme={tenantTheme}
             user={hanok && !isRealUser ? null : user}
             userInfo={userInfo}
@@ -1937,7 +1953,12 @@ const handlePremiumClick = async () => {
           choose={setReading}
           themes={FORTUNE_MENU_ITEMS}
           topic={topic}
-          selectTopic={setTopic}
+          selectTopic={index => {
+            if (index !== topic) setChoice(undefined);
+            setTopic(index);
+          }}
+          choice={choice}
+          setChoice={setChoice}
           question={questionDraft}
           write={setQuestionDraft}
           work={work}
@@ -1946,7 +1967,6 @@ const handlePremiumClick = async () => {
           used={hasUsedDailyFree}
           reopenToday={() => void reopenToday()}
           standard={standardTicket}
-          premium={premiumTicket}
           busy={isAnyActionLoading || isFollowUpLoading}
           login={() => setShowLoginChoiceModal(true)}
           history={fetchMyHistory}
@@ -2007,9 +2027,7 @@ const handlePremiumClick = async () => {
               <span className="text-xs sm:text-sm font-bold mr-1.5 sm:mr-2 flex items-center gap-0.5 sm:gap-1 whitespace-nowrap">
                 <span className="text-[var(--text-body)]">🎟️</span>
                 <span className="text-[var(--brand-primary)]">{standardTicket}</span>
-                <span className="text-[var(--text-muted)] mx-0.5">|</span>
-                <span className="text-[var(--text-body)]">👑</span>
-                <span className="text-[var(--brand-primary)]">{premiumTicket}</span>
+                <span>냥</span>
               </span>
               <button
                 onClick={() => openChargeModalFor(null)}
@@ -2074,8 +2092,7 @@ const handlePremiumClick = async () => {
         )}
 
       {/* 💳 [모달] 복채 충전 (카드 / 카카오페이) */}
-      {showChargeModal && (() => {
-        return (
+      {showChargeModal && (
         <div className="fixed inset-0 bg-black/85 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
           <div role="dialog" aria-modal="true" aria-label="복채 충전" className="bg-[#241d1a] border border-[#987349] w-full max-w-lg rounded-2xl p-4 md:p-5 shadow-2xl relative max-h-[90dvh] overflow-y-auto">
             <BokchaeMenu balance={standardTicket} shortage={shortage} title={chargeModalIntent?.title}
@@ -2130,8 +2147,7 @@ const handlePremiumClick = async () => {
             </div>
           </div>
         </div>
-        );
-      })()}
+      )}
 
       {/* ---------------------------------------------------- */}
       {/* ---------------------------------------------------- */}
@@ -2277,6 +2293,7 @@ const handlePremiumClick = async () => {
                   </p>
                 )}
                 <p className="text-sm text-[var(--text-muted)] mt-2">
+                  {hanok && pendingPayment.type === "followup" && <>추가 질문에는 새 그림이 포함되지 않아요.<br/></>}
                   {pendingBalance < pendingCost.amount
                     ? `복채가 ${pendingCost.amount-pendingBalance}냥 부족해요. 충전 후 다시 확인해 주세요.`
                     : "풀이가 완료되면 아래 수량만큼 차감됩니다."}
@@ -2293,7 +2310,7 @@ const handlePremiumClick = async () => {
                 <div className="bg-[var(--bg-base)] p-4 rounded-2xl border border-[var(--border-default)]">
                   <p className="text-xs text-[var(--text-muted)]">현재 보유 잔액</p>
                   <p className="text-xl font-bold text-[var(--text-body)] mt-1">
-                    {pendingBalance}{pendingCost.legacy ? "장" : "냥"}
+                    {pendingBalance}냥
                   </p>
                 </div>
               </div>
@@ -2350,11 +2367,6 @@ const handlePremiumClick = async () => {
                     <p className="text-xs text-[var(--text-muted)] mb-1">복채</p>
                     <p className="text-2xl font-black text-[var(--brand-primary)]">{standardTicket}<span className="text-sm font-bold ml-0.5">냥</span></p>
                   </div>
-                  {premiumTicket > 0 && <><div className="w-px h-10 bg-[var(--border-default)]" />
-                  <div className="text-center">
-                    <p className="text-xs text-[var(--text-muted)] mb-1">기존 프리미엄</p>
-                    <p className="text-2xl font-black text-[var(--brand-primary-soft)]">{premiumTicket}<span className="text-sm font-bold ml-0.5">장</span></p>
-                  </div></>}
                 </div>
               </div>
 
@@ -2396,6 +2408,9 @@ const handlePremiumClick = async () => {
                   <p className="text-xs text-[var(--text-muted)] mb-5">
                     {new Date(selectedHistory.created_at).toLocaleString('ko-KR', { year:'numeric', month:'long', day:'numeric', hour:'2-digit', minute:'2-digit' })}
                   </p>
+                  {hanok && selectedHistory.type === "premium" && <LifeGuide text={selectedHistory.content}/>}
+                  {hanok && selectedHistory.title === "미래의 인연 얼굴 · 연애 풀이" &&
+                    <button className="hk-library-link" onClick={() => setShowArtLibrary(true)}>그림 보관함에서 초상화 보기</button>}
                   <div className="hk-archive text-base md:text-lg text-[var(--text-muted)] leading-relaxed tracking-wide whitespace-pre-wrap bg-[var(--bg-base)] p-5 md:p-6 rounded-2xl border border-[var(--border-default)]">
                     {hanok ? selectedHistory.content?.split("@@@")[0].replaceAll("**", "") : selectedHistory.content}
                   </div>

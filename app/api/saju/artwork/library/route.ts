@@ -26,8 +26,8 @@ export async function POST(request: NextRequest) {
   const pending = new Map<string, ArtRecord>();
   for (const receipt of receipts) {
     if (!validReceipt(user.id, receipt)) continue;
-    const { art, season, letter, verse, wish, annual, date } = receipt.item;
-    const item = { art, season, letter, verse, wish, annual, date };
+    const { art, season, letter, verse, wish, annual, date, portrait } = receipt.item;
+    const item = { art, season, letter, verse, wish, annual, date, portrait };
     const id = artKey(item);
     if (!items.has(id)) {
       items.set(id, item);
@@ -47,6 +47,9 @@ export async function POST(request: NextRequest) {
   const options = { httpOnly: true, sameSite: "strict" as const, secure: request.nextUrl.protocol === "https:",
     path: ART_PATH, maxAge: ART_TTL_SECONDS };
   if (records.length) response.cookies.set(ART_COOKIE, artworkPass(), options);
+  for (const portrait of new Set(records.map(item => item.portrait))) {
+    if (portrait) response.cookies.set("saju_face_" + portrait, artworkPass(false, portrait), options);
+  }
   if (records.some(item => item.annual)) response.cookies.set(ANNUAL_COOKIE, artworkPass(true), options);
   return response;
 }

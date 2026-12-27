@@ -89,7 +89,7 @@ export default function Overview({openPayments}:{openPayments:()=>void}) {
         </article>
       </div>
       <article><h3>이용권 구매 흐름</h3>
-        <p>충전된 복채 {fmt(data.standard)}냥 · 보너스 포함{data.premium>0 && ` · 기존 프리미엄 ${data.premium}장`}</p>
+        <p>충전된 복채 {fmt(data.standard)}냥 · 보너스 포함{data.premium>0 && ` · 사용 종료된 프리미엄 ${data.premium}장`}</p>
         <div className="ops-line"><span>충전창 열림 <b>{fmt(data.checkout)}</b></span><span>결제 실패 <b>{fmt(data.failed)}</b></span><span>사용자 취소 <b>{fmt(data.cancelled)}</b></span>
           <button onClick={openPayments}>결제 내역 열기 <ChevronRight size={16}/></button></div>
         <p>화면 이벤트는 반복될 수 있습니다. 결제액은 오늘의사주 주문명으로 저장된 승인 기록 기준이며 실제 취소·정산은 <a href="https://admin.portone.io/payments" target="_blank" rel="noreferrer">포트원 통합 결제</a>에서 확인하세요.</p>

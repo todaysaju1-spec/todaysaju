@@ -26,11 +26,10 @@ export function packageForShortage(needed: number) {
   return STANDARD_PACKAGES.find(pkg => pkg.tickets >= needed) ?? STANDARD_PACKAGES[0];
 }
 
-// 프리미엄 잔액은 인생 사주에서만 우선 사용한다. 신규 판매는 복채 이용권으로 통일한다.
-export function ticketCost(life: boolean, annual: boolean, premiumBalance: number) {
-  const legacy = life && premiumBalance > 0;
-  const amount = legacy ? 1 : life ? 5 : annual ? 3 : 1;
-  return { legacy, amount, label: legacy ? "프리미엄 1장" : "복채 " + nyang(amount) };
+// All consultations debit the same bokchae balance, including older accounts.
+export function ticketCost(life: boolean, annual: boolean) {
+  const amount = life ? 5 : annual ? 3 : 1;
+  return { amount, label: "복채 " + nyang(amount) };
 }
 
 export function getTicketPackageById(id: string): TicketPackage | undefined {

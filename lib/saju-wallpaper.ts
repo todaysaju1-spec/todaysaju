@@ -20,7 +20,6 @@ export const auspicious = {
     title: "아침 해를 향하는 학", meaning: "옛 그림에서 학은 고고함과 장수를 상징해요. 여기에 막 떠오른 해와 날개를 펼친 모습을 더해, 낯선 길에서도 자기 걸음으로 출발하길 바라는 뜻을 담았어요." },
 } as const;
 export type AuspiciousArt = keyof typeof auspicious;
-export const wishKeys = Object.keys(auspicious) as AuspiciousArt[];
 export const isAuspicious = (key: string): key is AuspiciousArt => Object.hasOwn(auspicious, key);
 
 export const annual = {

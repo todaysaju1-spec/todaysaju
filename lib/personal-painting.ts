@@ -1,4 +1,5 @@
 import type { ReadingChart } from "./reading-chart";
+import { topicVerses } from "./reading-highlights";
 import { elementsToArt, wishes } from "@/lib/saju-wallpaper";
 import { paintingBalance, type Candidate } from "@/lib/painting-balance";
 
@@ -31,7 +32,8 @@ export const inscriptions = { ...wishes, ...motifs };
 export type Inscription = keyof typeof inscriptions;
 
 // Keep the choice of brush verse downstream of both rankings.
-export const seasonalLines = {
+export const paintingLines = {
+  ...topicVerses,
   봄신약: "여린 싹 곁에 따스한 볕이 들길",
   봄신강: "뻗은 가지마다 새 길이 열리길",
   여름신약: "짙은 그늘 아래 숨을 고르길",
@@ -41,7 +43,7 @@ export const seasonalLines = {
   겨울신약: "긴 밤에도 작은 불씨가 남길",
   겨울신강: "고요히 쌓은 힘이 멀리 흐르길",
 } as const;
-export type Verse = keyof typeof seasonalLines;
+export type Verse = keyof typeof paintingLines;
 
 function motifFor(candidate: Candidate) {
   const art = elementsToArt[candidate.element];
@@ -81,8 +83,9 @@ export function personalPainting(chart: ReadingChart) {
   const [first, second] = candidates;
   const pick = motifFor(first);
   const { theme } = pick;
-  const verse = pick.anchored || pick.climate || strength === "중간" ? undefined : `${season}${strength}` as Verse;
-  const wish = verse ? { ...pick.wish, line: seasonalLines[verse] } : pick.wish;
+  // Saved readings without a topic keep their original inscription.
+  const verse = chart.artVerse ?? (pick.anchored || pick.climate || strength === "중간" ? undefined : `${season}${strength}` as Verse);
+  const wish = verse ? { ...pick.wish, line: paintingLines[verse] } : pick.wish;
   const basis = knownHour ? "" : "출생 시각을 몰라 시주를 뺀 여섯 글자로만 살펴봤어요. " +
     (chart.termBoundary ? "이날은 절기가 바뀌어 출생 시각에 따라 월주와 추천이 달라질 수 있어요. 화면의 월주를 기준으로 잠정 해석했어요. " : "");
   const direction = { 신약:"나를 받쳐 줄 힘을 먼저 살폈어요.", 신강:"이미 가진 힘을 어디에 쓸지 살폈어요.", 중간:"일간의 힘이 중간 범위라 계절과 오행 분포로 후보를 비교했어요." }[strength];

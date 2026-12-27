@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Download, Smartphone, Share2 } from "lucide-react";
 import type { ReadingChart } from "@/lib/reading-chart";
 import { personalStory } from "@/lib/reading-story";
-import { auspicious, isSeasonal, phoneAsset, phoneHeight, sceneName, seasonIds, seasons, wallpaperSvg, wishes, wishKeys, type Art, type AuspiciousArt, type Season } from "@/lib/saju-wallpaper";
+import { auspicious, isSeasonal, phoneAsset, phoneHeight, sceneName, seasonIds, wallpaperSvg, type Art, type AuspiciousArt, type Season } from "@/lib/saju-wallpaper";
 import { inscriptions, personalPainting, type Inscription, type Verse } from "@/lib/personal-painting";
 import { wishContext, wishForReading, type yearHighlights } from "@/lib/reading-highlights";
 
@@ -31,13 +31,13 @@ async function imageData(key: Art, season: Season, signal: AbortSignal) {
   });
 }
 
-type WallpaperOptions = { art: Art; season: Season; height: number; letter: Inscription; verse?: Verse; style: "gold" | "ink" | "plain" };
+type WallpaperOptions = { art: Art; season: Season; height: number; letter: Inscription; verse?: Verse };
 
-async function renderWallpaper({ art, season, height, letter, style, verse }: WallpaperOptions, signal: AbortSignal) {
+async function renderWallpaper({ art, season, height, letter, verse }: WallpaperOptions, signal: AbortSignal) {
   const picture = await imageData(art, season, signal);
   signal.throwIfAborted();
   const source = new Image();
-  const svg = await wallpaperSvg(art, height, picture, style !== "plain", letter, style === "ink", verse);
+  const svg = await wallpaperSvg(art, height, picture, true, letter, true, verse);
   source.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   await source.decode();
   signal.throwIfAborted();
@@ -50,10 +50,10 @@ async function renderWallpaper({ art, season, height, letter, style, verse }: Wa
   const png = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("No image")), "image/png");
   });
-  return new File([png], `todaysaju-${phoneAsset(art, season)}-${style === "plain" ? "art" : letter+"-"+style}-1080x${height}.png`, { type: "image/png" });
+  return new File([png], `todaysaju-${phoneAsset(art, season)}-${letter}-${verse ?? "ink"}-1080x${height}.png`, { type: "image/png" });
 }
 
-function Picture({ art, season, height, style, letter, verse }: WallpaperOptions) {
+function Picture({ art, season, height, letter, verse }: WallpaperOptions) {
   const [picture, setPicture] = useState<{ file: File; url: string }>();
   const [failed, setFailed] = useState(false);
   const [shareError, setShareError] = useState(false);
@@ -61,20 +61,20 @@ function Picture({ art, season, height, style, letter, verse }: WallpaperOptions
   useEffect(() => {
     const controller = new AbortController();
     let url = "";
-    renderWallpaper({ art, season, height, style, letter, verse }, controller.signal).then(file => {
+    renderWallpaper({ art, season, height, letter, verse }, controller.signal).then(file => {
       if (controller.signal.aborted) return;
       url = URL.createObjectURL(file);
       setPicture({ file, url });
     }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => { controller.abort(); if (url) URL.revokeObjectURL(url); };
-  }, [art, season, height, style, letter, verse, attempt]);
+  }, [art, season, height, letter, verse, attempt]);
   if (failed) return <button type="button" onClick={() => { setFailed(false); setAttempt(n => n+1); }}>그림을 불러오지 못했어요. 다시 시도</button>;
   if (!picture) return <p role="status">배경화면을 준비하고 있어요…</p>;
   const files = [picture.file];
   return <>
     {/* The preview is the local PNG itself, so a long press also saves the original. */}
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={picture.url} width={1080} height={height} alt={`${sceneName(art, season)} 배경화면${style === "plain" ? "" : " · " + inscriptions[letter].char}`}/>
+    <img src={picture.url} width={1080} height={height} alt={`${sceneName(art, season)} 배경화면 · ${inscriptions[letter].char}`}/>
     <div>
       <a href={picture.url} download={picture.file.name}><Download size={17}/>배경화면 저장</a>
       {navigator.canShare?.({ files }) && <button type="button" onClick={async () => {
@@ -119,34 +119,15 @@ type Portrait = { key: Inscription; art: Art; verse?: Verse; wish: { char: strin
 type WallpaperProps = { painting: Portrait; wishKey?: never } | { painting?: never; wishKey: AuspiciousArt | "year2027" };
 
 export function Wallpaper({ painting, wishKey }: WallpaperProps) {
-  const birthSeason = painting?.analysis.season ?? "봄";
-  const [season, setSeason] = useState<Season>(birthSeason);
-  const [selection, setSelection] = useState<Art | "personal">("personal");
+  const season = painting?.analysis.season ?? "봄";
   const [size, setSize] = useState("auto");
-  const [style, setStyle] = useState<WallpaperOptions["style"]>("ink");
   const auto = phoneHeight(window.screen.width, window.screen.height);
   const height = size === "auto" ? auto : Number(size);
-  const personal = painting && selection === "personal";
-  const art = wishKey ?? (selection === "personal" ? painting.art : selection);
-  const letter = personal ? painting.key : art;
-  const wish = personal ? painting.wish : inscriptions[letter];
-  const verse = personal ? painting.verse : undefined;
+  const art = painting ? painting.art : wishKey;
+  const letter = painting ? painting.key : wishKey;
+  const verse = painting?.verse;
   return <div className="hk-wall">
-    {painting && <>
-    <label>그림과 소망
-      <select value={selection} onChange={e => setSelection(e.target.value as Art | "personal")}>
-        <option value="personal">나만의 개운화 · {painting.wish.char}</option>
-        {(Object.keys(wishes) as Art[]).filter(k => isSeasonal(k) && (k !== painting.key || painting.verse)).map(key => <option key={key} value={key}>{wishes[key].name} · {wishes[key].char}</option>)}
-      </select>
-    </label>
-      <fieldset className="hk-seasons">
-        <legend>풍경의 계절</legend>
-        <div>{seasons.map(s => <button key={s} type="button" aria-pressed={season === s} onClick={() => setSeason(s)}>
-          {s}{s === birthSeason && <span>명식</span>}
-        </button>)}</div>
-        <p aria-live="polite">{sceneName(art, season)} · {birthSeason === season ? "태어난 달의 절기를 따랐어요." : "풍경만 바뀌고 글귀는 그대로예요."}</p>
-      </fieldset>
-    </>}
+    <Picture key={art+season+letter+height+verse} art={art} season={season} height={height} letter={letter} verse={verse}/>
     <label>휴대폰 화면 비율
       <select value={size} onChange={e => setSize(e.target.value)}>
         <option value="auto">{Math.min(window.screen.width, window.screen.height) <= 600 ? "이 기기 기준" : "자동 선택"} · 1080 × {auto}</option>
@@ -155,43 +136,8 @@ export function Wallpaper({ painting, wishKey }: WallpaperProps) {
         <option value="1920">9 : 16 · 1080 × 1920</option>
       </select>
     </label>
-    <label>글씨와 낙관
-      <select value={style} onChange={e => setStyle(e.target.value as WallpaperOptions["style"])}>
-        <option value="ink">검은 먹과 붉은 낙관</option>
-        <option value="gold">달빛 글씨와 붉은 낙관</option>
-        <option value="plain">그림만 저장</option>
-      </select>
-    </label>
-    {style !== "plain" && !wishKey && <p aria-live="polite"><b>{wish.char} · {wish.reading}</b><br/>{wish.line}</p>}
-    <Picture key={art+season+letter+height+style+verse} art={art} season={season} height={height} style={style} letter={letter} verse={verse}/>
     <small>이름과 생년월일은 담지 않아요. 그림과 글자는 마음을 담은 상징이며 액운을 막는 효능을 보장하지 않아요.</small>
   </div>;
-}
-
-export function AuspiciousGallery({ recommended }: { recommended?: AuspiciousArt }) {
-  const [selected, setSelected] = useState<AuspiciousArt>(recommended ?? "wealth");
-  const wish = auspicious[selected];
-  return <section className="hk-wish-gallery" aria-label="소망을 담은 길상화">
-    <div className="hk-wish-intro">
-      <p>지금 마음에 품은 소망을 골라 보세요. 띠와 계절에 관계없이 여덟 폭 모두 저장할 수 있어요.</p>
-      <div className="hk-wish-grid" role="group" aria-label="소망 선택">
-        {wishKeys.map(key => <button key={key} type="button" aria-pressed={selected === key} onClick={() => setSelected(key)}>
-          {/* Pre-cropped, access-controlled thumbnails keep the gallery light. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img width="320" height="272" alt="" src={artwork(key, undefined, true)}/>
-          <span>{auspicious[key].name}{recommended === key && <small> 추천</small>}</span>
-        </button>)}
-      </div>
-      <div className="hk-wish-meaning" aria-live="polite" aria-atomic="true">
-        <div><strong aria-hidden="true">{wish.char}</strong>
-          <div><small>{wish.char} · {wish.reading}</small><h3>{wish.title}</h3></div>
-        </div>
-        <p>{wish.meaning}</p>
-        <blockquote>{wish.line}</blockquote>
-      </div>
-    </div>
-    <Wallpaper wishKey={selected}/>
-  </section>;
 }
 
 export default function ReadingLandscape({ chart }: { chart: ReadingChart }) {
@@ -237,7 +183,7 @@ export function AnnualPainting() {
 
 export function ReadingPaintings({ chart, highlights }: { chart: ReadingChart; highlights: ReturnType<typeof yearHighlights> }) {
   const [opened, setOpened] = useState(false);
-  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [wishOpen, setWishOpen] = useState(false);
   if (!chart.artwork || !chart.pillars[1]) return null;
   const painting = personalPainting(chart);
   const recommended = chart.wish ?? wishForReading(chart.year ? "신년" : "", "", chart.work);
@@ -254,18 +200,18 @@ export function ReadingPaintings({ chart, highlights }: { chart: ReadingChart; h
     ? `올해 ${day.sound}${day.element}에 들어오는 정관은 ‘나를 다듬는 기준’으로 읽어요. 잉어 앞의 거센 물살은 일에서 반복해 부딪히는 고비예요. 이번에는 그 고비를 하나 정해 넘는 모습을 담았어요.`
     : connection;
   return <section className="hk-map hk-story hk-gifts" aria-label="풀이에 담긴 그림">
-    {chart.year?.year === 2027 && <AnnualPainting/>}
+    <h3 id="reading-pair" tabIndex={-1}>이번 상담을 위해 고른 두 폭</h3>
     <section className="hk-gaeun" aria-label="나만의 개운화">
       <header>
         <strong aria-hidden="true">{painting.wish.char}</strong>
-        <div><small>나만의 개운화</small>
+        <div><small>개운화 · {sceneName(painting.art, season)}</small>
           <h3><span>{painting.wish.char} · </span>{painting.wish.reading}</h3>
           <p>{painting.wish.line}</p>
         </div>
       </header>
       {outlook && <blockquote>“{outlook.line}”</blockquote>}
       <p>{personalLink}</p>
-      <p>{painting.practice}</p>
+      {!chart.artVerse && <p>{painting.practice}</p>}
       <details className="hk-balance">
         <summary>내 명식에서 이 글자를 고른 이유</summary>
         <div>
@@ -284,18 +230,22 @@ export function ReadingPaintings({ chart, highlights }: { chart: ReadingChart; h
     <section className="hk-gaeun hk-wish-pick" aria-label="이번 풀이의 길상화">
       <header>
         <strong aria-hidden="true">{wish.char}</strong>
-        <div><small>추천 길상화 · {wish.name}</small>
+        <div><small>길상화 · {wish.char}({wish.reading})</small>
           <h3><span>{wish.char} · </span>{wish.title}</h3>
           <p>{wish.line}</p>
         </div>
       </header>
       {advice && <blockquote>“{advice.line}”</blockquote>}
       <p>{wishLink}</p>
-      <small>명식으로 고른 개운화는 같은 생년월일시라면 그대로예요. 길상화는 이번 상담에 맞춰 골랐어요. 다른 소망을 골라도 좋아요.</small>
+      <details className="hk-balance">
+        <summary>그림에 담긴 옛이야기</summary>
+        <div><p>{wish.meaning}</p></div>
+      </details>
     </section>
-    <details className="hk-wish-fold" onToggle={e => setGalleryOpen(e.currentTarget.open)}>
-      <summary>소망을 담은 길상화 <span>여덟 폭</span></summary>
-      {galleryOpen && <AuspiciousGallery key={recommended} recommended={recommended}/>}
+    <details className="hk-wish-fold" onToggle={e => setWishOpen(e.currentTarget.open)}>
+      <summary><Smartphone size={19}/>길상화 보기 · 배경화면 저장</summary>
+      {wishOpen && <Wallpaper wishKey={recommended}/>}
     </details>
+    {chart.year?.year === 2027 && <AnnualPainting/>}
   </section>;
 }

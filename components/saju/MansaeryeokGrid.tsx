@@ -22,7 +22,7 @@ export function PillarsInsightCta({
       <SajuSectionCta
         comment={buildPillarsInsight(sajuResult)}
         onMenuSelect={onMenuSelect}
-        buttons={[{ label: "프리미엄 총 사주운세", menuTitle: PREMIUM_MENU_KEY }]}
+        buttons={[{ label: "인생 사주 · 복채 다섯 냥", menuTitle: PREMIUM_MENU_KEY }]}
       />
     </div>
   );

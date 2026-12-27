@@ -3,6 +3,8 @@ import { NEW_YEAR } from "./new-year-reading";
 import type { OhangKey } from "./saju-dashboard-utils";
 import type { Work } from "./reading-story";
 import type { AuspiciousArt } from "./saju-wallpaper";
+import type { TopicVerse } from "./reading-highlights";
+import type { PortraitKey } from "./portrait";
 
 // Snapshot only what was used for this reading. The editable form may belong to
 // another person by the time the reader opens the result again.
@@ -29,4 +31,4 @@ export function readingChart(result: SajuResult, knownHour: boolean, yearly = fa
   return { pillars, counts, year, work, artwork, termBoundary };
 }
 
-export type ReadingChart = ReturnType<typeof readingChart> & { wish?: AuspiciousArt };
+export type ReadingChart = ReturnType<typeof readingChart> & { wish?: AuspiciousArt; artVerse?: TopicVerse; portrait?: PortraitKey };

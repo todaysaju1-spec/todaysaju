@@ -2,12 +2,24 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { NextRequest } from "next/server";
 import { allowsArtwork, ART_COOKIE, ANNUAL_COOKIE } from "@/lib/artwork-access";
+import { validPortrait } from "@/lib/portrait";
 import { isAuspicious, phoneAsset, seasonIds, seasons, wishes, type Art } from "@/lib/saju-wallpaper";
 
 export async function GET(request: NextRequest) {
   const headers = { "Cache-Control": "private, no-store" };
   if (!allowsArtwork(request.cookies.get(ART_COOKIE)?.value)) {
     return new Response(null, { status: 403, headers });
+  }
+
+  const portrait = request.nextUrl.searchParams.get("portrait");
+  if (portrait !== null) {
+    if (!validPortrait(portrait) || !allowsArtwork(request.cookies.get("saju_face_" + portrait)?.value, false, portrait)) {
+      return new Response(null, { status: 403, headers });
+    }
+    const bytes = await readFile(join(process.cwd(), "assets", "saju-art", "portraits", portrait + ".webp"));
+    return new Response(new Uint8Array(bytes), {
+      headers: { ...headers, "Content-Type": "image/webp", "Cross-Origin-Resource-Policy": "same-origin" },
+    });
   }
 
   const key = request.nextUrl.searchParams.get("art");

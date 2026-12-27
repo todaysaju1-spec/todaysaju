@@ -7,6 +7,8 @@ import type { ReadingChart } from "@/lib/reading-chart";
 import { yearHighlights } from "@/lib/reading-highlights";
 import ReadingOverview from "@/components/saju/ReadingOverview";
 import { ReadingPaintings } from "@/components/saju/ReadingLandscape";
+import FuturePortrait from "./FuturePortrait";
+import LifeGuide from "./LifeGuide";
 
 type ResultReadingProps = {
   text: string;
@@ -73,6 +75,8 @@ function ReadingSections({ text, chart }: ResultReadingProps) {
         <b>{label}</b><span>{line}</span><i aria-hidden="true">›</i>
       </button>)}
     </section>}
+    {chart?.artwork && chart.portrait && <FuturePortrait portrait={chart.portrait}/>}
+    {chart?.artwork && chart.artVerse === "인생" && <LifeGuide text={text}/>}
     {chart && <ReadingOverview chart={chart}/>}
     {sections.length === 1 ? (
       <div className="mb-6 space-y-3">

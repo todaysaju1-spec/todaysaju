@@ -39,20 +39,20 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { userId, standardTicket, premiumTicket } = body ?? {};
+    const { userId, standardTicket } = body ?? {};
 
-    if (!userId || !Number.isInteger(standardTicket) || !Number.isInteger(premiumTicket)) {
-      return NextResponse.json({ error: "userId, standardTicket, premiumTicket가 필요합니다." }, { status: 400 });
+    if (!userId || !Number.isInteger(standardTicket)) {
+      return NextResponse.json({ error: "userId, standardTicket이 필요합니다." }, { status: 400 });
     }
 
-    if (standardTicket < 0 || premiumTicket < 0) {
+    if (standardTicket < 0) {
       return NextResponse.json({ error: "티켓 수는 0 이상이어야 합니다." }, { status: 400 });
     }
 
     const admin = createSupabaseAdmin();
     const { error } = await admin
       .from("user_profiles")
-      .update({ standard_ticket: standardTicket, premium_ticket: premiumTicket })
+      .update({ standard_ticket: standardTicket })
       .eq("id", userId);
 
     if (error) {
