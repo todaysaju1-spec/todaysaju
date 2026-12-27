@@ -71,6 +71,11 @@ body:has(.preview-dialog[open]) {overflow:hidden}
 .rp-bottom button {min-height:49px;border-radius:5px;padding:9px 20px;font-size:17px;background:#623219;box-shadow:inset 0 0 0 3px #532911,inset 0 0 0 4px #d3a4669e;color:#ffedc7}
 .rp-bottom button:hover {background:#813a1a}
 .preview-loading {padding:42px;text-align:center}
+@media(min-width:721px){
+  .rp-leaves[data-page="0"] .rp-ink {padding:20px 28px}
+  .rp-leaves[data-page="0"] h3 {font-size:clamp(20px,1.8vw,23px);line-height:1.5;margin:7px 0 12px}
+  .rp-portrait {margin-top:12px}
+}
 @media(max-width:720px){
   .preview-dialog {width:min(96vw,540px)}
   .preview-frame {height:95dvh}
@@ -79,6 +84,7 @@ body:has(.preview-dialog[open]) {overflow:hidden}
   .rp-tabs button {font-size:clamp(13px,3.75vw,16px);height:45px;letter-spacing:-.05em}
   .rp-leaves {display:block;overflow:auto;overscroll-behavior:contain}
   .rp-painting {height:clamp(110px,17dvh,155px);padding:15px 20px;background-position:center 45%;box-shadow:none}
+  .rp-leaves[data-page="1"] .rp-painting {background-position:center 20%}
   .rp-painting:before {background:linear-gradient(75deg,#100c0bec,#110e0b4a 65%,transparent)}
   .rp-painting span {font-size:12px;margin:0}
   .rp-ink {overflow:visible;padding:19px 20px;background:none;font-size:15.5px}
