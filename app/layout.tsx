@@ -3,7 +3,9 @@ import InstallPrompt from "../components/InstallPrompt";
 import InAppBrowserBanner from "../components/InAppBrowserBanner";
 import Providers from "../components/Providers";
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Noto_Serif_KR } from "next/font/google";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
+import "@fontsource-variable/noto-serif-kr";
 import Script from "next/script";
 import { headers } from "next/headers";
 import { getCurrentTenantTheme } from "@/lib/tenant-theme";
@@ -15,23 +17,6 @@ import "./reading-preview.css";
 async function isHanokSite() {
   return ((await headers()).get("x-tenant-slug") ?? "todaysaju") === "todaysaju";
 }
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-// 캐릭터 테마(동양화/한복 분위기) 제목용 한글 세리프 폰트
-const notoSerifKr = Noto_Serif_KR({
-  variable: "--font-noto-serif-kr",
-  subsets: ["latin"],
-  weight: ["500", "700"],
-});
 
 export async function generateMetadata(): Promise<Metadata> {
   const theme = await getCurrentTenantTheme();
@@ -81,7 +66,7 @@ export default async function RootLayout({
       data-hanok={hanok || undefined}
       data-theme={theme.mode}
       data-hero-image={theme.characterHeroImageUrl || ""}
-      className={`${geistSans.variable} ${geistMono.variable} ${notoSerifKr.variable} h-full antialiased`}
+      className="h-full antialiased"
     >
       <body className="min-h-full flex flex-col">
       <Script src="https://cdn.portone.io/v2/browser-sdk.js" strategy="afterInteractive" />

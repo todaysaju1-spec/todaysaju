@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
 :root {
+  --font-geist-sans: "Geist Variable", Arial, sans-serif;
+  --font-geist-mono: "Geist Mono Variable", monospace;
+  --font-noto-serif-kr: "Noto Serif KR Variable", serif;
   --background: #ffffff;
   --foreground: #171717;
 }
