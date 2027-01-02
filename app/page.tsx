@@ -25,7 +25,7 @@ import { PREMIUM_MENU_KEY } from "@/lib/saju-dashboard-insights";
 import { NEW_YEAR_MENU, NEW_YEAR_TITLE, newYearChart, newYearReference } from "@/lib/new-year-reading";
 import { packageForShortage, ticketCost, lifePlans, intentCost, type LifePlan, type TicketPackage } from "@/lib/ticket-packages";
 import BokchaeMenu from "@/components/screens/BokchaeMenu";
-import { trackEvent } from "@/lib/analytics";
+import { beginVisit, trackEvent, trackStage } from "@/lib/analytics";
 import ButtonSpinner from "@/components/ButtonSpinner";
 import { useToast } from "@/components/ToastProvider";
 import SajuDashboard from "@/components/saju/SajuDashboard";
@@ -401,6 +401,22 @@ const [passwordInput, setPasswordInput] = useState("");
   // 익명 게스트 세션이 아니라 실제(카카오/구글/이메일) 계정으로 로그인된 경우에만 true.
   // 마이페이지/보관함/꼬리질문/프리미엄 등 "회원가입이 필요한" 기능은 이 값으로 게이트한다.
   const isRealUser = !!user && !user.is_anonymous;
+  const visitStarted = useRef(false);
+  useEffect(() => {
+    if (!hanok || visitStarted.current) return;
+    visitStarted.current = true;
+    const adminReturn = Number(safeSessionGetItem("saju_admin_google_return"));
+    if (adminReturn && Date.now() - adminReturn < RETURN_TTL) return;
+    beginVisit(!!(safeSessionGetItem(AFTER_OAUTH_KEY) || safeSessionGetItem(PENDING_RESULT_SNAPSHOT_KEY)));
+  }, [hanok]);
+  useEffect(() => {
+    if (!hanok) return;
+    if (step === "consult") trackStage("consult");
+    if (step === "input" && reading === "daily" && !hasUsedDailyFree) trackStage("free_input");
+  }, [hanok, step, reading, hasUsedDailyFree]);
+  useEffect(() => {
+    if (hanok && (showLoginChoiceModal || showGuestModal)) trackStage("login_prompt");
+  }, [hanok, showLoginChoiceModal, showGuestModal]);
 
   const renderLoadingContent = (action: LoadingAction, label: ReactNode) =>
     isLoading(action) ? (
@@ -745,6 +761,7 @@ useEffect(() => {
 
   const afterOauth = safeSessionGetItem(AFTER_OAUTH_KEY) === "input";
   if (afterOauth) {
+    if (hanok) trackStage("login_done");
     safeSessionRemoveItem(AFTER_OAUTH_KEY);
     setSplashMode(null);
     setShowLoginChoiceModal(false);
@@ -984,6 +1001,7 @@ const fetchMyHistory = async () => {
   // OAuth may select an existing account with a different user id. Resume only the
   // current free reading in this tab. Never load another user's records by id.
   const saveLoginDestination = () => {
+    if (hanok) trackStage("login_start");
     safeSessionRemoveItem("saju_admin_google_return");
     if(!safeSessionSetItem(AFTER_OAUTH_KEY, "input")){
       showToast("상담을 이어가려면 브라우저 저장 기능을 허용해 주세요.","warning");
@@ -1137,6 +1155,7 @@ const fetchMyHistory = async () => {
 
       safeSessionSetJSON("pending_payment_package", selectedPackage);
 
+      if (hanok) trackStage("pay", paymentId);
       const response = await PortOne.requestPayment({
         storeId: PORTONE_STORE_ID,
         channelKey,
@@ -1244,6 +1263,7 @@ const fetchMyHistory = async () => {
 // 원래 하려던 작업(intent)을 chargeModalIntent에 남겨두어, 결제 성공/취소/실패 후
 // 다시 "이용권 사용하시겠습니까?" 확인창으로 자연스럽게 이어지게 한다.
 const openChargeModalFor = (intent: { type: string; title?: string; payload?: unknown } | null) => {
+  if (hanok) trackStage("charge");
   trackEvent("charge_modal_opened", { intent: intent?.type ?? "generic" });
   const cost = intentCost(intent?.type, intent?.title === NEW_YEAR_TITLE);
   const needed = Math.max(1, cost.amount - standardTicket);
@@ -1310,6 +1330,7 @@ const handleUseTicketAndRetry = async () => {
      alert("서비스 이용을 위해 개인정보 수집 및 이용에 동의해 주세요.");
      return;
    }
+   if (hanok) trackStage("free_submit");
    if (!user) {
      // 세션이 만료되었거나 어떤 이유로 게스트 세션이 없는 경우를 대비한 안전망
      const { error } = await supabase.auth.signInAnonymously();
@@ -1429,6 +1450,7 @@ const handleUseTicketAndRetry = async () => {
       }
 
       trackEvent("free_result_reached", { viaTicket: Boolean(options?.skipFreeLimitCheck) });
+      if (hanok && !options?.skipFreeLimitCheck) trackStage("free_result");
       setResultHistoryId(null);
       setFollowUpHistory([]);
       setFollowUpResult("");

@@ -48,7 +48,34 @@
 .ops-annual {border-radius:12px;padding:22px;background:linear-gradient(90deg,#0c131cfa,#0c131c2e),url(/hanok/garden.webp) center 38% / cover;gap:8px}
 .ops-annual b {font-size:21px}
 .ops-annual strong {font-size:26px}
+.traffic h3 {margin:0}
+.traffic-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.traffic-card {--channel:#e9c491;min-width:0;padding:18px;border-radius:12px;background:#19110e;border:1px solid #4f392b}
+.traffic-card.youtube {--channel:#ff9382}
+.traffic-card.instagram {--channel:#d9a5ff}
+.traffic-card h4 {display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700}
+.traffic-card h4 i {width:9px;height:9px;border-radius:50%;background:var(--channel)}
+.traffic-card strong {display:block;font-size:30px;color:var(--channel);margin:8px 0}
+.traffic-card strong small {font-size:14px;margin-left:5px}
+.traffic-card :is(.traffic-summary,.traffic-pass,li>div),.traffic-links>div {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:14px}
+.traffic-summary {color:#e0cbb7}
+.traffic-pass {margin:14px 0 0;border-block:1px solid #493528;padding:11px 0;color:#ffda98}
+.traffic-card li {margin-top:15px}
+.traffic-card small {font-size:13px;color:#c2aa96}
+.traffic-card .traffic-loss {color:#ffaf6f;font-weight:700}
+.traffic-bar {background:#453226;height:7px;border-radius:5px;margin:7px 0 3px}
+.traffic-bar i {height:100%;border-radius:inherit;background:var(--channel)}
+.traffic-links {margin-top:18px;border-top:1px solid #503a2b;padding-top:14px}
+.traffic-links summary {cursor:pointer;color:#ffda98;font-weight:600}
+.traffic-links>div {gap:10px;margin-top:10px}
+.traffic-links label {flex:1;display:flex;align-items:center;gap:10px;min-width:0}
+.traffic-links input {flex:1;min-width:0;border:1px solid #654c38;border-radius:8px;padding:10px;background:#19110e}
+.traffic-links button {display:flex;align-items:center;gap:6px;padding:0 12px;min-height:44px;background:#f6d39c;color:#2d1b11;border-radius:8px}
+.traffic-empty {padding:12px;border-radius:8px;background:#39281e}
 @media(max-width:840px) {
+  .traffic-grid {grid-template-columns:1fr}
+  .traffic .ops-period {display:grid;grid-template-columns:repeat(2,1fr);width:100%}
+  .traffic .ops-period button {padding:6px}
   .ops-columns {grid-template-columns:1fr}
   .ops-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
   .ops,.ops-summary,.ops-columns,.ops-tabs {gap:8px}

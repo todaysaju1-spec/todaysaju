@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { RefreshCw, ChevronRight } from "lucide-react";
 import type { CostRow } from "@/lib/consultation-metrics";
+import type { TrafficReport } from "@/lib/traffic";
+import Traffic from "./Traffic";
 
 type Metrics = Record<"revenue"|"orders"|"premium"|"standard"|"free"|"annual"|"topics"|"life"|"guide"|"daily"|"follow"|"art"|"annualArt"|"checkout"|"failed"|"cancelled",number> & {
-  start:string;end:string;conversion:{visitors:number;buyers:number};costs:CostRow[] | null;
+  start:string;end:string;conversion:{visitors:number;buyers:number};costs:CostRow[] | null;traffic:TrafficReport|null;
 };
 function AiCosts({rows}:{rows:CostRow[]|null}) {
   const [fx,setFx]=useState("1500");
@@ -78,6 +80,7 @@ export default function Overview({openPayments}:{openPayments:()=>void}) {
         <div><p>무료 풀이 → 결제 전환율</p><strong>{data.conversion.visitors ? (100*data.conversion.buyers/data.conversion.visitors).toFixed(1)+"%" : "—"}</strong><p>{fmt(data.conversion.visitors)}명 중 {fmt(data.conversion.buyers)}명 결제</p></div>
       </div>
       <p>선택한 기간에 무료 풀이를 받고 기간 내에 결제까지 마친 비율입니다. 기존 구매자도 포함하며 한 사람의 반복 결제는 한 번만 셉니다. 회원과 연결되지 않은 비회원은 익명 계정별로 셉니다.</p>
+      <Traffic data={data.traffic}/>
       <AiCosts rows={data.costs}/>
       <div className="ops-columns">
         <article><h3>상담별 이용 건수</h3>
